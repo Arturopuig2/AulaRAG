@@ -1,4 +1,4 @@
-# Main FastAPI application for AulaRAG - Optimized live preview rendering with requestAnimationFrame (0ms latency during typing)
+# Main FastAPI application for AulaRAG - Added AI instruction dialog boxes in Admin Panel (Theory & Easier Version)
 import json
 import os
 import re
@@ -22,13 +22,14 @@ from .auth import (
     create_access_token,
     ACCESS_TOKEN_EXPIRE_DAYS,
 )
-from .database import engine, get_db
+from .database import engine, get_db, run_migrations
 from .security import sanitize_input_text, audit_child_safety_and_pii
 from .multi_agent_system import router
 
 
-# Create DB tables on startup
+# Create DB tables on startup & run migrations
 models.Base.metadata.create_all(bind=engine)
+run_migrations()
 
 app = FastAPI(title="Aula RAG AI Assistant")
 
@@ -408,6 +409,9 @@ async def get_explanation(
         "examples_visual_url": exp.examples_visual_url or "",
         "audio_url": exp.audio_url or "",
         "video_url": exp.video_url or "",
+        "show_theory": True if getattr(exp, "show_theory", True) is None else getattr(exp, "show_theory", True),
+        "show_easier": True if getattr(exp, "show_easier", True) is None else getattr(exp, "show_easier", True),
+        "show_examples": True if getattr(exp, "show_examples", True) is None else getattr(exp, "show_examples", True),
     }
 
 

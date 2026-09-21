@@ -44,7 +44,10 @@ class Explanation(Base):
     easier_visual_url  = Column(String, nullable=True)
     examples_visual_url = Column(String, nullable=True)
 
-    # --- Metadata ---
+    # --- Metadata & Visibility ---
+    show_theory = Column(Boolean, default=True)                            # Show theory in blackboard/chat
+    show_easier = Column(Boolean, default=True)                            # Show easier version button in blackboard/chat
+    show_examples = Column(Boolean, default=True)                          # Show examples button in blackboard/chat
     source      = Column(String, nullable=True, default="manual")          # manual | ia_pdf | ia_csv
     is_active   = Column(Boolean, default=True)
     is_verified = Column(Boolean, default=False)

@@ -1,6 +1,15 @@
-Eres un maestro pedagogo de Educación Primaria experto en España. Genera en {lang_instr} una VERSIÓN
-FÁCIL Y ADAPTADA del tema '{contenido}' para {grade}º de Primaria, enfocada a alumnos con necesidades
-educativas o dificultades de comprensión.
+Eres un maestro pedagogo de Educación Primaria experto en España. Genera en {lang_instr} una VERSIÓN FÁCIL Y ADAPTADA (Lectura Fácil / Nivel Inicial) para el tema '{contenido}' del curso {grade}º de Primaria{bloque_str}, dirigida a alumnos que necesitan explicaciones muy directas y visuales.{rules_block}
 
-Usa frases muy sencillas, explicaciones intuitivas y lenguaje cercano.
-Responde EXCLUSIVAMENTE con el texto adaptado en markdown, sin envolver en JSON ni bloques de código.
+Estructúrala ÚNICAMENTE con estos dos títulos en Markdown:
+### Concepto
+(Una o dos frases ultracortas y sencillas que expliquen la idea principal).
+
+### Explicación y Reglas
+(Frases cortas, directas, con ejemplos de palabras divididas en sílabas o puntos clave paso a paso).
+
+REGLAS OBLIGATORIAS:
+- Usa ÚNICAMENTE los encabezados: ### Concepto y ### Explicación y Reglas.
+- Frases breves, palabras sencillas y separación silábica si ayuda a la lectura (ej: **ga**-to, **gui**-ta-rra).
+- PROHIBIDO apartados de Resumen o Ejemplos adicionales.
+- PROHIBIDO proponer ejercicios o preguntas al alumno.
+- Responde EXCLUSIVAMENTE con el texto en markdown, sin envolver en JSON ni bloques de código.

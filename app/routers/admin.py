@@ -476,6 +476,7 @@ async def api_list_explanations(
     grade: Optional[int] = None,
     bloque: Optional[str] = None,
     contenido: Optional[str] = None,
+    verified: Optional[str] = None,
     query: Optional[str] = None,
     db: Session = Depends(get_db)
 ):
@@ -488,6 +489,10 @@ async def api_list_explanations(
         q = q.filter(Explanation.bloque.ilike(f"%{bloque}%"))
     if contenido:
         q = q.filter(Explanation.contenido.ilike(f"%{contenido}%"))
+    if verified == "verified":
+        q = q.filter(Explanation.is_verified == True)
+    elif verified == "unverified":
+        q = q.filter(or_(Explanation.is_verified == False, Explanation.is_verified == None))
     if query:
         q = q.filter(or_(
             Explanation.contenido.ilike(f"%{query}%"),
@@ -511,6 +516,9 @@ async def api_create_explanation(payload: dict, db: Session = Depends(get_db)):
     video_url = payload.get("video_url", "")
     easier_visual_url = payload.get("easier_visual_url", "")
     examples_visual_url = payload.get("examples_visual_url", "")
+    show_theory = payload.get("show_theory", True)
+    show_easier = payload.get("show_easier", True)
+    show_examples = payload.get("show_examples", True)
     
     if not contenido or not text:
         raise HTTPException(400, "Contenido y texto son requeridos")
@@ -527,6 +535,9 @@ async def api_create_explanation(payload: dict, db: Session = Depends(get_db)):
         video_url=video_url or None,
         easier_visual_url=easier_visual_url or None,
         examples_visual_url=examples_visual_url or None,
+        show_theory=bool(show_theory) if show_theory is not None else True,
+        show_easier=bool(show_easier) if show_easier is not None else True,
+        show_examples=bool(show_examples) if show_examples is not None else True,
         is_active=True,
         is_verified=True
     )
@@ -555,6 +566,9 @@ async def api_update_explanation(eid: int, payload: dict, db: Session = Depends(
     if "video_url" in payload: e.video_url = payload["video_url"] or None
     if "easier_visual_url" in payload: e.easier_visual_url = payload["easier_visual_url"] or None
     if "examples_visual_url" in payload: e.examples_visual_url = payload["examples_visual_url"] or None
+    if "show_theory" in payload: e.show_theory = bool(payload["show_theory"])
+    if "show_easier" in payload: e.show_easier = bool(payload["show_easier"])
+    if "show_examples" in payload: e.show_examples = bool(payload["show_examples"])
     
     e.updated_at = datetime.utcnow()
     db.commit()
@@ -656,10 +670,15 @@ async def generate_explanation_section_ai(payload: dict):
             default_tpl = (
                 "Eres un maestro pedagogo de Educación Primaria experto en España. Genera en {lang_instr} la EXPLICACIÓN TEÓRICA perfecta para el tema '{contenido}' "
                 "del curso {grade}º de Primaria{bloque_str}.{rules_block}\n"
-                "Estructúrala con títulos claros en Markdown (Concepto Didáctico, Reglas y Explicación, Ejemplos Prácticos, Resumen).\n"
+                "Estructúrala ÚNICAMENTE con estos dos títulos claros en Markdown:\n"
+                "### Concepto\n"
+                "(Muy breve, directo y en lenguaje sencillo y comprensible para niños: explica la idea en solo 1 o 2 frases cortas).\n\n"
+                "### Explicación y Reglas\n"
+                "(Detalla las normas o pasos del concepto de forma ordenada y clara).\n\n"
                 "REGLAS OBLIGATORIAS DE ESTILO:\n"
-                "- Usa un tono 100% FORMAL, CLARO y RIGUROSO, imitando exactamente el estilo de un LIBRO DE TEXTO escolar oficial. Ten en cuenta que estos textos son leídos por los PADRES de los alumnos.\n"
-                "- PROHIBIDO TOTALMENTE cualquier infantilismo o teatralidad como '¡Hola, pequeños exploradores!', 'partes mágicas', 'corazón de las palabras', '¡Verás qué fácil!', etc.\n"
+                "- En 'Concepto' usa pocas palabras y explicaciones muy intuitivas y accesibles.\n"
+                "- PROHIBIDO incluir apartados de Ejemplos, Ejemplos Prácticos o Resumen.\n"
+                "- Usa un tono claro, pedagógico y riguroso, sin infantilismos teatrales (como '¡Hola, pequeños exploradores!', 'partes mágicas', etc.).\n"
                 "- PROHIBIDO proponer ejercicios, cuestionarios o tests al alumno.\n"
                 "Responde EXCLUSIVAMENTE con el texto completo en markdown, sin envolver en JSON ni bloques de código."
             )
@@ -667,13 +686,21 @@ async def generate_explanation_section_ai(payload: dict):
             prompt = template.format(lang_instr=lang_instr, contenido=contenido, grade=grade, bloque_str=bloque_str, rules_block=rules_block)
     elif section == "easier_version":
         default_tpl = (
-            "Eres un maestro pedagogo de Educación Primaria experto en España. Genera en {lang_instr} una VERSIÓN FÁCIL Y ADAPTADA del tema '{contenido}' "
-            "para {grade}º de Primaria, enfocada a alumnos con necesidades educativas o dificultades de comprensión.{rules_block}\n"
-            "Usa frases muy sencillas, explicaciones intuitivas y lenguaje cercano.\n"
+            "Eres un maestro pedagogo de Educación Primaria experto en España. Genera en {lang_instr} una VERSIÓN FÁCIL Y ADAPTADA (Lectura Fácil / Nivel Inicial) del tema '{contenido}' "
+            "para {grade}º de Primaria{bloque_str}, enfocada a alumnos con dificultades de comprensión o necesidades de apoyo.{rules_block}\n"
+            "Estructúrala ÚNICAMENTE con estos dos títulos en Markdown:\n"
+            "### Concepto\n"
+            "(1 o 2 frases ultracortas y directas explicando la idea principal).\n\n"
+            "### Explicación y Reglas\n"
+            "(Puntos directos, frases cortas, palabras con separación silábica si ayuda al alumno).\n\n"
+            "REGLAS OBLIGATORIAS:\n"
+            "- Usa ÚNICAMENTE los dos encabezados indicados.\n"
+            "- PROHIBIDO incluir apartados de Resumen o Ejemplos adicionales.\n"
+            "- PROHIBIDO proponer ejercicios o tests.\n"
             "Responde EXCLUSIVAMENTE con el texto adaptado en markdown, sin envolver en JSON ni bloques de código."
         )
         template = read_prompt_file("default_easier.txt", default_tpl)
-        prompt = template.format(lang_instr=lang_instr, contenido=contenido, grade=grade, rules_block=rules_block)
+        prompt = template.format(lang_instr=lang_instr, contenido=contenido, grade=grade, bloque_str=bloque_str, rules_block=rules_block)
     elif section == "examples":
         default_tpl = (
             "Eres un maestro pedagogo de Educación Primaria experto en España. Genera en {lang_instr} 3 EJEMPLOS PRÁCTICOS DE LA VIDA REAL para el tema '{contenido}' "
@@ -685,9 +712,19 @@ async def generate_explanation_section_ai(payload: dict):
     else:
         raise HTTPException(400, "Sección no válida")
 
+    instructions = (payload.get("instructions") or "").strip()
+    current_text = (payload.get("current_text") or "").strip()
+
+    if instructions:
+        prompt += f"\n\n### INDICACIONES Y CORRECCIONES OBLIGATORIAS SOLICITADAS POR EL ADMINISTRADOR:\n- {instructions}"
+        if current_text:
+            prompt += f"\n\n### TEXTO ACTUAL EN EL EDITOR (Ajusta, refina o corrige este texto aplicando las indicaciones anteriores):\n{current_text}\n"
+
     try:
         sys_instr = (
-            "Eres un redactor de contenidos para un LIBRO DE TEXTO escolar oficial de Educación Primaria. "
+            "Eres un redactor filólogo y maestro especialista en LIBROS DE TEXTO oficiales de Educación Primaria en España. "
+            "Cumples estrictamente la normativa de la RAE (Real Academia Española). "
+            "Máximo rigor científico y didáctico: define conceptos con total exactitud, sin invertir nunca conceptos fonéticos ni gramaticales. "
             "PROHIBIDO ABSOLUTAMENTE incluir saludos, despedidas, mensajes teatrales o infantilismos "
             "(como '¡Hola, pequeños exploradores!', 'letras cantarinas', '¡Vamos a aprender!', etc.). "
             "Tu respuesta debe ser ÚNICA Y EXCLUSIVAMENTE la lección teórica formal, clara y rigurosa en formato Markdown."
@@ -740,6 +777,9 @@ def _explanation_to_dict(e: Explanation) -> dict:
         "easier_visual_url": e.easier_visual_url,
         "examples_visual_url": e.examples_visual_url,
         "source":          e.source,
+        "show_theory":     True if getattr(e, "show_theory", True) is None else getattr(e, "show_theory", True),
+        "show_easier":     True if getattr(e, "show_easier", True) is None else getattr(e, "show_easier", True),
+        "show_examples":   True if getattr(e, "show_examples", True) is None else getattr(e, "show_examples", True),
         "is_active":       e.is_active,
         "is_verified":     e.is_verified,
         "created_at":      e.created_at.isoformat() if e.created_at else None,

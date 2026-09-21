@@ -660,7 +660,6 @@
     <div class="container">
         <header>
             <div class="brand-container">
-                <img src="/static/img/logoChat.png" alt="Aula Logo" class="brand-logo">
                 <div>
                     <h1>Gestor de Contenidos</h1>
                     <div class="subtitle">Pizarra Digital - Banco de Ejercicios y Teoría Maestra</div>
@@ -672,14 +671,7 @@
             </div>
         </header>
 
-        <!-- Navigation Bar (Teoría Maestra RAG) -->
-        <div class="tabs">
-            <button class="tab-btn active" id="tab-explanations">
-                <span>📚 Gestor de Teoría Maestra RAG</span>
-            </button>
-        </div>
-
-        <!-- Filter Bar con Selectores para Asignatura, Curso, Bloque y Contenido -->
+        <!-- Filter Bar con Selectores para Asignatura, Curso, Bloque, Contenido y Verificación -->
         <div class="card filter-bar">
             <div class="filter-group">
                 <label>1. Asignatura</label>
@@ -715,6 +707,14 @@
                 <select id="filter-contenido" onchange="loadData()">
                     <option value="">Todos los Contenidos</option>
                     <!-- Inyectado dinámicamente -->
+                </select>
+            </div>
+            <div class="filter-group">
+                <label>5. Estado de Verificación</label>
+                <select id="filter-verified" onchange="loadData()">
+                    <option value="">Todos (Verificados y No)</option>
+                    <option value="verified">✅ Verificados</option>
+                    <option value="unverified">○ Sin verificar</option>
                 </select>
             </div>
         </div>
@@ -864,10 +864,19 @@
                     <div class="filter-group full-width" style="border-top:1px dashed var(--border); padding-top:1rem;">
                         <div class="section-label-header">
                             <label>📖 1. Texto de la Explicación Teórica Principal</label>
-                            <div class="section-actions">
+                            <div class="section-actions" style="display:flex; align-items:center; gap:8px;">
+                                <label style="display:inline-flex; align-items:center; gap:6px; font-weight:600; font-size:0.82rem; cursor:pointer; background:#f1f5f9; padding:4px 10px; border-radius:8px; border:1px solid var(--border);">
+                                    <input type="checkbox" id="e-show-theory" checked style="cursor:pointer; width:15px; height:15px; accent-color:#0284c7;">
+                                    <span>👁️ Mostrar en pizarra / chat</span>
+                                </label>
                                 <button type="button" class="btn btn-ai-sm" id="btn-gen-text" onclick="generateSectionAI('text')">✨ Generar Texto con IA</button>
                                 <button type="button" class="btn btn-save-sm" onclick="saveSectionOnly('text')">💾 Guardar Texto</button>
                             </div>
+                        </div>
+                        <!-- Caja de Indicaciones para la IA (Teoría Principal) -->
+                        <div class="ai-instruction-box" style="margin-bottom:0.5rem; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:6px 12px; display:flex; align-items:center; gap:8px;">
+                            <span style="font-size:0.95rem;">💬</span>
+                            <input type="text" id="e-text-instructions" placeholder="Indicaciones para la IA antes de generar o para corregir el texto (ej: 'Haz la explicación en 2 párrafos', 'Enfoca en las reglas de la RAE', 'Añade la diéresis')..." style="flex:1; border:none; background:transparent; font-size:0.83rem; outline:none; color:#166534; font-weight:500;">
                         </div>
                         <textarea id="e-text" rows="7" placeholder="Escribe o genera con IA el texto teórico completo..." oninput="updateTheoryLivePreview()" required></textarea>
                         
@@ -907,10 +916,19 @@
                     <div class="filter-group full-width" style="border-top:1px dashed var(--border); padding-top:1rem;">
                         <div class="section-label-header">
                             <label>🌱 2. Versión Fácil / Adaptada</label>
-                            <div class="section-actions">
+                            <div class="section-actions" style="display:flex; align-items:center; gap:8px;">
+                                <label style="display:inline-flex; align-items:center; gap:6px; font-weight:600; font-size:0.82rem; cursor:pointer; background:#f1f5f9; padding:4px 10px; border-radius:8px; border:1px solid var(--border);">
+                                    <input type="checkbox" id="e-show-easier" checked style="cursor:pointer; width:15px; height:15px; accent-color:#0284c7;">
+                                    <span>👁️ Mostrar en pizarra / chat</span>
+                                </label>
                                 <button type="button" class="btn btn-ai-sm" id="btn-gen-easier" onclick="generateSectionAI('easier_version')">✨ Generar Versión Fácil con IA</button>
                                 <button type="button" class="btn btn-save-sm" onclick="saveSectionOnly('easier_version')">💾 Guardar Versión Fácil</button>
                             </div>
+                        </div>
+                        <!-- Caja de Indicaciones para la IA (Versión Fácil) -->
+                        <div class="ai-instruction-box" style="margin-bottom:0.5rem; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:6px 12px; display:flex; align-items:center; gap:8px;">
+                            <span style="font-size:0.95rem;">💬</span>
+                            <input type="text" id="e-easier-instructions" placeholder="Indicaciones para la IA en Versión Fácil (ej: 'Usa frases de 1 sola línea', 'Separa en sílabas las palabras difíciles')..." style="flex:1; border:none; background:transparent; font-size:0.83rem; outline:none; color:#166534; font-weight:500;">
                         </div>
                         <textarea id="e-easier-version" rows="3" placeholder="Explicación simplificada adaptada..." oninput="updateEasierLivePreview()"></textarea>
                         
@@ -939,7 +957,11 @@
                     <div class="filter-group full-width" style="border-top:1px dashed var(--border); padding-top:1rem;">
                         <div class="section-label-header">
                             <label>💡 3. Ejemplos Prácticos (Uno por línea)</label>
-                            <div class="section-actions">
+                            <div class="section-actions" style="display:flex; align-items:center; gap:8px;">
+                                <label style="display:inline-flex; align-items:center; gap:6px; font-weight:600; font-size:0.82rem; cursor:pointer; background:#f1f5f9; padding:4px 10px; border-radius:8px; border:1px solid var(--border);">
+                                    <input type="checkbox" id="e-show-examples" checked style="cursor:pointer; width:15px; height:15px; accent-color:#0284c7;">
+                                    <span>👁️ Mostrar en pizarra / chat</span>
+                                </label>
                                 <button type="button" class="btn btn-ai-sm" id="btn-gen-examples" onclick="generateSectionAI('examples')">✨ Generar Ejemplos con IA</button>
                                 <button type="button" class="btn btn-save-sm" onclick="saveSectionOnly('examples')">💾 Guardar Ejemplos</button>
                             </div>
@@ -1113,7 +1135,8 @@
         function switchTab(tab) {
             currentTab = tab;
             document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-            document.getElementById(`tab-${tab}`).classList.add('active');
+            const tabEl = document.getElementById(`tab-${tab}`);
+            if (tabEl) tabEl.classList.add('active');
 
             const createBtn = document.getElementById('btn-create-action');
 
@@ -1147,6 +1170,7 @@
             const grade = document.getElementById('filter-grade').value;
             const bloque = document.getElementById('filter-bloque').value;
             const contenido = document.getElementById('filter-contenido').value;
+            const verified = document.getElementById('filter-verified') ? document.getElementById('filter-verified').value : '';
 
             if (currentTab === 'exercises') {
                 let url = `/admin/api/questions?`;
@@ -1158,7 +1182,7 @@
                 try {
                     const res = await fetch(url);
                     const data = await res.json();
-                    renderExercises(data.questions || []);
+                    renderQuestions(data.questions || []);
                 } catch (e) {
                     showToast("Error al cargar ejercicios", true);
                 }
@@ -1168,6 +1192,7 @@
                 if (grade) url += `grade=${grade}&`;
                 if (bloque) url += `bloque=${encodeURIComponent(bloque)}&`;
                 if (contenido) url += `contenido=${encodeURIComponent(contenido)}&`;
+                if (verified) url += `verified=${encodeURIComponent(verified)}&`;
 
                 try {
                     const res = await fetch(url);
@@ -1278,9 +1303,14 @@
                 });
                 if (resp.ok) {
                     const data = await resp.json();
-                    const exp = (window.allExplanations || []).find(item => item.id === id);
-                    if (exp) exp.is_verified = data.verified;
-                    renderExplanations(window.allExplanations);
+                    const filterVerified = document.getElementById('filter-verified') ? document.getElementById('filter-verified').value : '';
+                    if (filterVerified) {
+                        loadData();
+                    } else {
+                        const exp = (window.allExplanations || []).find(item => item.id === id);
+                        if (exp) exp.is_verified = data.verified;
+                        renderExplanations(window.allExplanations);
+                    }
                     showToast(data.verified ? "Bloque de contenido marcado como Verificado ✓" : "Bloque desmarcado de Verificado");
                 } else {
                     showToast("Error al cambiar la verificación", true);
@@ -1391,6 +1421,11 @@
             document.getElementById('e-text').value = "";
             document.getElementById('e-easier-version').value = "";
             document.getElementById('e-examples').value = "";
+            if (document.getElementById('e-text-instructions')) document.getElementById('e-text-instructions').value = "";
+            if (document.getElementById('e-easier-instructions')) document.getElementById('e-easier-instructions').value = "";
+            document.getElementById('e-show-theory').checked = true;
+            document.getElementById('e-show-easier').checked = true;
+            document.getElementById('e-show-examples').checked = true;
             updateImagePreview('main', "");
             updateImagePreview('easier', "");
             updateImagePreview('examples', "");
@@ -1415,6 +1450,11 @@
             document.getElementById('e-examples-visual-url').value = e.examples_visual_url || "";
             document.getElementById('e-text').value = e.text || "";
             document.getElementById('e-easier-version').value = e.easier_version || "";
+            if (document.getElementById('e-text-instructions')) document.getElementById('e-text-instructions').value = "";
+            if (document.getElementById('e-easier-instructions')) document.getElementById('e-easier-instructions').value = "";
+            document.getElementById('e-show-theory').checked = e.show_theory !== false;
+            document.getElementById('e-show-easier').checked = e.show_easier !== false;
+            document.getElementById('e-show-examples').checked = e.show_examples !== false;
             
             let exStr = "";
             if (Array.isArray(e.examples)) {
@@ -1447,8 +1487,20 @@
             }
 
             let btnId = "btn-gen-text";
-            if (section === "easier_version") btnId = "btn-gen-easier";
-            if (section === "examples") btnId = "btn-gen-examples";
+            let instructions = "";
+            let current_text = "";
+
+            if (section === "text") {
+                btnId = "btn-gen-text";
+                instructions = (document.getElementById('e-text-instructions')?.value || "").trim();
+                current_text = (document.getElementById('e-text')?.value || "").trim();
+            } else if (section === "easier_version") {
+                btnId = "btn-gen-easier";
+                instructions = (document.getElementById('e-easier-instructions')?.value || "").trim();
+                current_text = (document.getElementById('e-easier-version')?.value || "").trim();
+            } else if (section === "examples") {
+                btnId = "btn-gen-examples";
+            }
 
             const btn = document.getElementById(btnId);
             const origText = btn.innerHTML;
@@ -1459,7 +1511,7 @@
                 const res = await fetch('/admin/api/ai/generate-section', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ subject, grade, bloque, contenido, section })
+                    body: JSON.stringify({ subject, grade, bloque, contenido, section, instructions, current_text })
                 });
 
                 if (res.ok) {
@@ -1507,15 +1559,18 @@
                 payload.text = document.getElementById('e-text').value;
                 payload.visual_url = document.getElementById('e-visual-url').value;
                 payload.video_url = document.getElementById('e-video-url').value;
+                payload.show_theory = document.getElementById('e-show-theory').checked;
             }
             if (sectionName === 'easier_version') {
                 payload.easier_version = document.getElementById('e-easier-version').value;
                 payload.easier_visual_url = document.getElementById('e-easier-visual-url').value;
+                payload.show_easier = document.getElementById('e-show-easier').checked;
             }
             if (sectionName === 'examples') {
                 const raw = document.getElementById('e-examples').value;
                 payload.examples = raw.split('\n').map(s => s.replace(/^•\s*/, '').trim()).filter(s => s.length > 0);
                 payload.examples_visual_url = document.getElementById('e-examples-visual-url').value;
+                payload.show_examples = document.getElementById('e-show-examples').checked;
             }
 
             try {
@@ -1550,8 +1605,9 @@
 
         function openGalleryModal(target) {
             activeImageTarget = target;
+            document.getElementById('gallery-target-name').textContent = target === 'main' ? 'Teoría Principal' : target === 'easier' ? 'Versión Fácil' : 'Ejemplos';
+            loadGalleryImages();
             document.getElementById('modal-gallery').classList.add('active');
-            switchGalleryTab('upload');
         }
 
         function switchGalleryTab(subTab) {
@@ -1732,13 +1788,16 @@
             const easier_version = document.getElementById('e-easier-version').value;
             const examplesRaw = document.getElementById('e-examples').value;
             const examples = examplesRaw.split('\n').map(s => s.replace(/^•\s*/, '').trim()).filter(s => s.length > 0);
+            const show_theory = document.getElementById('e-show-theory').checked;
+            const show_easier = document.getElementById('e-show-easier').checked;
+            const show_examples = document.getElementById('e-show-examples').checked;
 
             if (!contenido || !text) {
                 showToast("Completa los campos obligatorios", true);
                 return;
             }
 
-            const payload = { subject, grade, bloque, contenido, visual_url, video_url, easier_visual_url, examples_visual_url, text, easier_version, examples };
+            const payload = { subject, grade, bloque, contenido, visual_url, video_url, easier_visual_url, examples_visual_url, text, easier_version, examples, show_theory, show_easier, show_examples };
 
             try {
                 let res;

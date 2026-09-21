@@ -101,7 +101,13 @@ class AgenteAuditor:
         # Clean section collisions like ---### into clean double newlines
         text = re.sub(r'---+\s*(#{1,6}\s*)', r'\n\n\1', text)
         text = re.sub(r'(#{1,6}\s*[^\n]+)', r'\n\1\n', text)
-        text = re.sub(r'\n{3,}', '\n\n', text)
+        
+        # Normalize header levels: Ensure # Concepto or ## Concepto becomes ### Concepto
+        text = re.sub(r'^#{1,6}\s*Concepto\b', '### Concepto', text, flags=re.IGNORECASE | re.MULTILINE)
+        text = re.sub(r'^#{1,6}\s*Explicaci[oó]n\s+y\s+Reglas\b', '### Explicación y Reglas', text, flags=re.IGNORECASE | re.MULTILINE)
+
+        # Remove forbidden sections like "### En resumen", "### Resumen", "### Ejemplos"
+        text = re.sub(r'\n#{1,6}\s*(?:En\s+resumen|Resumen|Ejemplos\s+pr[áa]cticos|Ejemplos).*?(?=\n#{1,6}\s*|\Z)', '', text, flags=re.IGNORECASE | re.DOTALL)
         
         # Remove leftover bracket tags
         text = re.sub(r'\[\s*(?:INCORRECTE|CORRECTE|INCORRECTO|CORRECTO)\s*\]', '', text, flags=re.IGNORECASE)
@@ -112,6 +118,20 @@ class AgenteAuditor:
         text = re.sub(r'^\s*¡?Pequeños exploradores[^\n!.]*[!.]\s*', '', text, flags=re.IGNORECASE)
         text = re.sub(r'^\s*Hoy vamos a descubrir[^\n!.]*[!.]\s*', '', text, flags=re.IGNORECASE)
 
+        # Post-processing audit: Auto-correct common LLM phonetic hallucination (GA/GO/GU or GUE/GUI labeled as "fuerte")
+        if subject.lower() in ["lengua", "spanish", "castellano"]:
+            # Fix hallucinated "ga, go, gu ... sonido fuerte" -> "sonido suave"
+            text = re.sub(r'(\b(?:ga|go|gu|gue|gui)\b[^.\n]*)(?:sonido\s+fuerte)', r'\1sonido suave', text, flags=re.IGNORECASE)
+            text = re.sub(r'(sonido\s+fuerte)([^.\n]*\b(?:ga|go|gu|gue|gui)\b)', r'sonido suave\2', text, flags=re.IGNORECASE)
+            # Fix hallucinated "sonar fuerte con la e o la i" when referring to gue/gui
+            text = re.sub(r'(para que la\s+(?:letra\s+)?[\'"]?g[\'"]?\s+)(?:suene\s+fuerte|tenga un sonido fuerte|mantenga ese mismo sonido fuerte|mantenga su sonido fuerte)(\s+(?:delante de|con|cuando se junta con)\s+las vocales\s+[\'"]?[ei][\'"]?(?:\s+o\s+[\'"]?[ei][\'"]?)?)', r'\1mantenga su sonido suave\2', text, flags=re.IGNORECASE)
+            text = re.sub(r'(ayudar a la\s+(?:letra\s+)?[\'"]?g[\'"]?\s+a\s+)(?:sonar|mantener su sonido)\s+fuerte', r'\1sonar suave', text, flags=re.IGNORECASE)
+            text = re.sub(r'(permite que la\s+(?:letra\s+)?[\'"]?g[\'"]?\s+conserve su\s+)sonido fuerte', r'\1sonido suave', text, flags=re.IGNORECASE)
+            text = re.sub(r'(mantiene este\s+)sonido fuerte', r'\1sonido suave', text, flags=re.IGNORECASE)
+            text = re.sub(r'(El sonido\s+)fuerte(\s+de la G con A,\s*O,\s*U)', r'\1suave\2', text, flags=re.IGNORECASE)
+            text = re.sub(r'(El sonido\s+)fuerte(\s+de la G con E,\s*I\s*\(y la U\))', r'\1suave\2', text, flags=re.IGNORECASE)
+
+        text = re.sub(r'\n{3,}', '\n\n', text)
         return text.strip()
 
 class AgenteSeguridad(BaseAgent):

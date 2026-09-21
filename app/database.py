@@ -29,3 +29,35 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+def run_migrations():
+    """Automatically adds missing columns to SQLite / PostgreSQL tables if they don't exist."""
+    from sqlalchemy import text
+    with engine.connect() as conn:
+        try:
+            # Check existing columns in explanations table
+            if DATABASE_URL.startswith("sqlite"):
+                cursor = conn.execute(text("PRAGMA table_info(explanations)"))
+                columns = [row[1] for row in cursor.fetchall()]
+            else:
+                cursor = conn.execute(text("SELECT column_name FROM information_schema.columns WHERE table_name='explanations'"))
+                columns = [row[0] for row in cursor.fetchall()]
+
+            new_columns = [
+                ("show_theory", "BOOLEAN DEFAULT 1"),
+                ("show_easier", "BOOLEAN DEFAULT 1"),
+                ("show_examples", "BOOLEAN DEFAULT 1"),
+            ]
+
+            for col_name, col_type in new_columns:
+                if col_name not in columns:
+                    try:
+                        conn.execute(text(f"ALTER TABLE explanations ADD COLUMN {col_name} {col_type}"))
+                        conn.commit()
+                        print(f"✅ Migration: Added column '{col_name}' to explanations table.")
+                    except Exception as e:
+                        print(f"⚠️ Migration column {col_name} notice: {e}")
+        except Exception as e:
+            print(f"⚠️ Migration check error: {e}")
+
