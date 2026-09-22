@@ -5,11 +5,11 @@ Estructúrala ÚNICAMENTE con estos dos títulos claros en Markdown:
 (Muy breve, directo y en lenguaje sencillo para niños: define la idea principal en solo 1 o 2 frases cortas y claras).
 
 ### Explicación y Reglas
-(Detalla las normas, pasos o funcionamiento del concepto de manera ordenada, usando viñetas o listas numeradas).
+(Detalla las normas o pasos del concepto de manera ordenada usando viñetas. INCLUYE SIEMPRE ejemplos concretos e ilustrativos para cada regla).
 
 REGLAS OBLIGATORIAS:
 - Usa ÚNICAMENTE los dos encabezados indicados (### Concepto y ### Explicación y Reglas).
-- PROHIBIDO incluir apartados de Ejemplos, Ejemplos Prácticos o Resumen (### Resumen / ### En resumen).
+- PROHIBIDO crear un encabezado independiente para ejemplos (como ### Ejemplos o ### Resumen); todos los ejemplos deben ir integrados directamente dentro de '### Explicación y Reglas'.
 - PROHIBIDO proponer ejercicios, cuestionarios o tests al alumno.
 - Tono pedagógico, riguroso y formal (estilo libro escolar oficial). Sin saludos ni despedidas teatrales.
 - Responde EXCLUSIVAMENTE con el texto en markdown, sin envolver en JSON ni bloques de código.

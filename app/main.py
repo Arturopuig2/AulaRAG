@@ -1,4 +1,4 @@
-# Main FastAPI application for AulaRAG - Added AI instruction dialog boxes in Admin Panel (Theory & Easier Version)
+# Main FastAPI application for AulaRAG - Updated AgenteLengua rules to mandate concrete examples inside Explicación y Reglas
 import json
 import os
 import re
