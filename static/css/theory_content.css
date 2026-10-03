@@ -67,6 +67,94 @@
     line-height: 1.5;
 }
 
+/* ─── Listas ordenadas / enumeraciones (1., 2., 3...) ─── */
+.message.assistant .bubble ol,
+.chat-bubble-preview ol,
+.bubble ol {
+    padding-left: 2.2em !important;
+    margin: 10px 0 14px 0;
+    list-style-type: decimal;
+    list-style-position: outside;
+}
+
+.message.assistant .bubble ol > li,
+.chat-bubble-preview ol > li,
+.bubble ol > li {
+    padding-left: 6px;
+    margin-bottom: 8px;
+    line-height: 1.5;
+}
+
+.message.assistant .bubble ol > li::marker,
+.chat-bubble-preview ol > li::marker,
+.bubble ol > li::marker {
+    font-weight: 700;
+    color: var(--text-main, #1e293b);
+}
+
+/* Enumeraciones anidadas dentro de tarjetas de lista (ul > li) */
+.message.assistant .bubble ul > li ol,
+.chat-bubble-preview ul > li ol {
+    margin: 10px 0 8px 0;
+    padding-left: 2.2em !important;
+    list-style-type: decimal;
+    list-style-position: outside;
+}
+
+.message.assistant .bubble ul > li ol > li,
+.chat-bubble-preview ul > li ol > li {
+    padding: 0 0 0 6px !important;
+    margin-bottom: 6px;
+    line-height: 1.5;
+    background: transparent !important;
+    border-left: none !important;
+    border-radius: 0 !important;
+}
+
+/* Sub-listas ordenadas (ol dentro de ol) */
+.message.assistant .bubble ol ol,
+.chat-bubble-preview ol ol,
+.bubble ol ol {
+    margin: 6px 0 4px 0;
+    padding-left: 1.8em !important;
+    list-style-type: lower-alpha;
+}
+
+.message.assistant .bubble ol ol > li,
+.chat-bubble-preview ol ol > li,
+.bubble ol ol > li {
+    margin-bottom: 4px;
+    padding-left: 4px;
+}
+
+/* Sub-listas no ordenadas dentro de una lista ordenada (ul dentro de ol) */
+.message.assistant .bubble ol ul,
+.chat-bubble-preview ol ul,
+.bubble ol ul {
+    margin: 6px 0 4px 0;
+    padding-left: 1.5em !important;
+    list-style: none;
+}
+
+.message.assistant .bubble ol ul > li,
+.chat-bubble-preview ol ul > li,
+.bubble ol ul > li {
+    border-left: none !important;
+    background: none !important;
+    padding: 2px 0 2px 4px !important;
+    border-radius: 0 !important;
+    margin-bottom: 4px;
+    font-size: 0.95em;
+}
+
+.message.assistant .bubble ol ul > li::before,
+.chat-bubble-preview ol ul > li::before,
+.bubble ol ul > li::before {
+    content: "• ";
+    color: var(--color-blue, #4FA8FF);
+    font-weight: 700;
+}
+
 /* Sub-listas (los guiones con  - **Palabra:** explicación) */
 .message.assistant .bubble ul ul,
 .chat-bubble-preview ul ul {

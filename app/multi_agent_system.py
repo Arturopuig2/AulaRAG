@@ -71,7 +71,7 @@ class AgenteValenciano(BaseAgent):
     def __init__(self):
         super().__init__(
             name="Llengua Valenciana",
-            role_description="Expert didàctic en llengua valenciana, ortografia, accentuació (oberta/tancada) i gramàtica de primària.",
+            role_description="Expert didàctic en llengua valenciana, ortografia, accentuació (oberta/tancada), pronoms febles i gramàtica de primària fonamentat en la Gramàtica Valenciana Bàsica (GVB) de l'AVL.",
             subject_code="valenciano"
         )
 
@@ -94,16 +94,61 @@ class AgenteIngles(BaseAgent):
 class AgenteAuditor:
     """Audits generated explanations to ensure 100% orthographic accuracy and format compliance."""
     @staticmethod
+    def clean_latex_expressions(text: str) -> str:
+        """Converts LaTeX mathematical delimiters and commands ($...$, \\text{}, \\frac{}{}, etc.) into clean human-readable Markdown text."""
+        if not text or not isinstance(text, str):
+            return text
+
+        # Strip \text{...} -> ...
+        text = re.sub(r"\\+text\{([^}]+)\}", r"\1", text)
+
+        # Convert \frac{A}{B} -> (A) / (B) or A / B
+        def replace_frac(m):
+            num = m.group(1).strip()
+            den = m.group(2).strip()
+            num_str = f"({num})" if (" " in num or "+" in num or "-" in num) else num
+            den_str = f"({den})" if (" " in den or "+" in den or "-" in den) else den
+            return f"{num_str} / {den_str}"
+
+        while r"\frac{" in text or "\\frac{" in text:
+            new_text = re.sub(r"\\+frac\{([^{}]+)\}\{([^{}]+)\}", replace_frac, text)
+            if new_text == text:
+                break
+            text = new_text
+
+        # Clean LaTeX symbol commands
+        text = re.sub(r"\\+rightarrow\b", "->", text)
+        text = re.sub(r"\\+leftarrow\b", "<-", text)
+        text = re.sub(r"\\+times\b", "x", text)
+        text = re.sub(r"\\+cdot\b", "·", text)
+        text = re.sub(r"\\+div\b", ":", text)
+        text = re.sub(r"\\+le\b", "<=", text)
+        text = re.sub(r"\\+ge\b", ">=", text)
+        text = re.sub(r"\\+neq\b", "!=", text)
+        text = re.sub(r"\\+approx\b", "≈", text)
+
+        # Remove $$ ... $$ display math blocks
+        text = re.sub(r"\$\$([^$]+)\$\$", r"\1", text, flags=re.DOTALL)
+
+        # Remove inline $ ... $ blocks
+        text = re.sub(r"\$([^$\n]+)\$", r"\1", text)
+
+        return text.strip()
+
+    @staticmethod
     def audit_and_clean(text: str, subject: str = "general") -> str:
         if not text:
             return text
         
+        # Clean any raw LaTeX math formatting
+        text = AgenteAuditor.clean_latex_expressions(text)
+
         # Clean section collisions like ---### into clean double newlines
         text = re.sub(r'---+\s*(#{1,6}\s*)', r'\n\n\1', text)
         text = re.sub(r'(#{1,6}\s*[^\n]+)', r'\n\1\n', text)
         
         # Normalize header levels: Ensure # Concepto or ## Concepto becomes ### Concepto
-        text = re.sub(r'^#{1,6}\s*Concepto\b', '### Concepto', text, flags=re.IGNORECASE | re.MULTILINE)
+        text = re.sub(r'^#{1,6}\s*Concepto?\b', '### Concepto', text, flags=re.IGNORECASE | re.MULTILINE)
         text = re.sub(r'^#{1,6}\s*Explicaci[oó]n\s+y\s+Reglas\b', '### Explicación y Reglas', text, flags=re.IGNORECASE | re.MULTILINE)
 
         # Remove forbidden sections like "### En resumen", "### Resumen", "### Ejemplos"
@@ -130,6 +175,58 @@ class AgenteAuditor:
             text = re.sub(r'(mantiene este\s+)sonido fuerte', r'\1sonido suave', text, flags=re.IGNORECASE)
             text = re.sub(r'(El sonido\s+)fuerte(\s+de la G con A,\s*O,\s*U)', r'\1suave\2', text, flags=re.IGNORECASE)
             text = re.sub(r'(El sonido\s+)fuerte(\s+de la G con E,\s*I\s*\(y la U\))', r'\1suave\2', text, flags=re.IGNORECASE)
+        elif subject.lower() in ["valenciano", "valencia"]:
+            # Auto-correct oriental/non-GVB accents to official Valencian GVB standards (AVL)
+            text = re.sub(r'\bcafè\b', 'café', text)
+            text = re.sub(r'\bCafè\b', 'Café', text)
+            text = re.sub(r'\banglès\b', 'anglés', text)
+            text = re.sub(r'\bAnglès\b', 'Anglés', text)
+            text = re.sub(r'\bfrancès\b', 'francés', text)
+            text = re.sub(r'\bFrancès\b', 'Francés', text)
+            text = re.sub(r'\binterès\b', 'interés', text)
+            text = re.sub(r'\bInterès\b', 'Interés', text)
+            text = re.sub(r'\bcòrrer\b', 'córrer', text)
+            text = re.sub(r'\bCòrrer\b', 'Córrer', text)
+            text = re.sub(r'\bconèixer\b', 'conéixer', text)
+            text = re.sub(r'\bConèixer\b', 'Conéixer', text)
+            text = re.sub(r'\bcrèixer\b', 'créixer', text)
+            text = re.sub(r'\baprès\b', 'aprés', text)
+            text = re.sub(r'\bcomprèn\b', 'comprén', text)
+            text = re.sub(r'\bsorprès\b', 'sorprés', text)
+            text = re.sub(r'\bestès\b', 'estés', text)
+            text = re.sub(r'\bdepèn\b', 'depén', text)
+            text = re.sub(r'\bmercès\b', 'mercés', text)
+            text = re.sub(r'\bmerces\b', 'mercés', text)
+            # Auto-correct non-valencian possessives to GVB standards
+            text = re.sub(r'\bmeva\b', 'meua', text)
+            text = re.sub(r'\bteva\b', 'teua', text)
+            text = re.sub(r'\bseva\b', 'seua', text)
+            text = re.sub(r'\bmeves\b', 'meues', text)
+            text = re.sub(r'\bteves\b', 'teues', text)
+            text = re.sub(r'\bseves\b', 'seues', text)
+            # Numerals
+            text = re.sub(r'\bdues-centes\b', 'dos-centes', text)
+            text = re.sub(r'\bdues-cents\b', 'dos-cents', text)
+            # Diacritics on verbs
+            text = re.sub(r'\b(em|et|ens|us|li|els)\s+dona\b', r'\1 dóna', text)
+            text = re.sub(r'\b(amics|pares|xiquets|ells)\s+venen\b', r'\1 vénen', text)
+            # Finality per -> per a + inf
+            for _v in [
+                'jugar', 'dibuixar', 'llegir', 'estudiar', 'menjar', 'berenar', 'esmorzar',
+                'arribar', 'anar', 'fer', 'aprendre', 'saber', 'parlar', 'escriure',
+                'córrer', 'visitar', 'veure', 'intercanviar', 'indicar', 'descartar',
+                'iniciar', 'decidir', 'crear', 'modificar', 'formar', 'marcar',
+                'deduir', 'identificar', 'referir', 'evitar', 'determinar', 'resoldre',
+                'treballar', 'concordar', 'reflectir', 'pintar', 'viatjar', 'penjar',
+                'esborrar', 'protegir-se', 'preguntar', 'recordar', 'accentuar',
+                'expressar', 'aconseguir', 'comprendre', 'entendre', 'diferenciar-la',
+                'distingir', 'mostrar', 'analitzar', 'comptar'
+            ]:
+                text = re.sub(r'(?<!\ba\s)\bper\s+' + re.escape(_v) + r'\b', 'per a ' + _v, text)
+                text = re.sub(r'\bPer\s+' + re.escape(_v) + r'\b', 'Per a ' + _v, text)
+        elif subject.lower() in ["ingles", "english"]:
+            # Ensure English questions in quotes, bold or code do not carry inverted question marks
+            text = re.sub(r'([\"\'\*])¿([A-Za-z\s\']+\?)', r'\1\2', text)
 
         text = re.sub(r'\n{3,}', '\n\n', text)
         return text.strip()

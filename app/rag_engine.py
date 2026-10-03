@@ -317,10 +317,12 @@ def get_pdf_parts_for_context(subject: str, course_level: str, query_text: str =
         expected_patterns.append(f"Aula_Lengua_{grade_num_padded}_INTERIOR.pdf")
     elif subject.lower() == "valenciano":
         expected_patterns.append(f"AULA_VALENCIANO_{grade_match}.pdf")
+        expected_patterns.append("GVB_Gramatica_Valenciana_Basica.pdf")
     elif subject.lower() == "ingles":
         expected_patterns.append(f"Aula_english_{grade_num_padded}.pdf")
         expected_patterns.append(f"Aula_english_{grade_num_padded}_Part1.pdf")
         expected_patterns.append(f"Aula_english_{grade_num_padded}_Part2.pdf")
+        expected_patterns.append("Gramatica_Ingles_Elementary.pdf")
     else:
         expected_patterns.append(f"Aula_{subject.capitalize()}_{grade_num_padded}_INTERIOR.pdf")
         
@@ -371,24 +373,27 @@ def get_pdf_parts_for_context(subject: str, course_level: str, query_text: str =
             combined = "\n\n".join([c["text"] for c in json_chunks_candidates[:5]])
             parts.append(types.Part(text=f"DOCUMENTO VERIFICADO RAG:\n{combined}"))
 
-    # Prioritize Text Content fallback
+    # Prioritize Text Content fallback for main textbook
     txt_filename = f"Aula_{subject.lower()}_{grade_num_padded}.txt"
     if subject.lower() == "ingles":
         txt_filename = f"Aula_english_{grade_num_padded}.txt"
         
     txt_path = os.path.join(DATA_DIR, "source_files", subject.lower(), txt_filename)
+    has_text_fallback = False
     if os.path.exists(txt_path):
         try:
             with open(txt_path, "r", encoding="utf-8") as f:
                 text_content = f.read()
                 parts.append(types.Part(text=f"CONTENIDO DEL LIBRO ({subject} {course_level}):\n{text_content}"))
                 print(f"[speed] Using TEXT context for {subject} {grade_num_padded}.")
-                return parts
+                has_text_fallback = True
         except Exception as e:
             print(f"Error reading text fallback for {txt_path}: {e}")
 
-    # Fallback to PDF only if no text exists
+    # Fallback to PDF or add reference manuals (e.g. Gramatica_Ingles_Elementary, GVB, LAMINAS)
     for pattern in expected_patterns:
+        if has_text_fallback and not ("Gramatica" in pattern or "GVB" in pattern or "LAMINAS" in pattern):
+            continue
         display_name = f"{subject}_{pattern}"
         cached_file = existing_files_cache.get(display_name)
         if cached_file:
@@ -408,42 +413,62 @@ def get_db_explanation(subject: str, grade: int = None, bloque: str = None, cont
     return None
 
 def get_db_explanation_obj(subject: str, grade: int = None, bloque: str = None, contenido: str = None):
-    """Fetch Explanation model object directly with robust python-side accent-insensitive matching."""
+    """Fetch Explanation model object directly with robust python-side accent-insensitive matching.
+    Prioritizes verified explanations, but returns valid unverified explanations for the requested topic.
+    Never returns an unrelated topic from a different block as a fallback.
+    """
     db = SessionLocal()
     try:
         norm_subject = normalize_text(subject)
         q = db.query(models.Explanation).filter(
             func.lower(models.Explanation.subject) == norm_subject,
-            models.Explanation.is_active == True,
-            models.Explanation.is_verified == True
+            models.Explanation.is_active == True
         )
         if grade:
             q = q.filter((models.Explanation.grade == grade) | (models.Explanation.grade == None))
             
-        candidates = q.order_by(models.Explanation.id.desc()).all()
+        # Order verified explanations first, then newest
+        candidates = q.order_by(models.Explanation.is_verified.desc(), models.Explanation.id.desc()).all()
         if not candidates:
             return None
 
         # Prioridad 1: Búsqueda por Contenido EXACTO (normalizado)
         if contenido:
             norm_cont = normalize_text(contenido)
+            # Primero intentar coincidencia exacta de contenido y bloque si se especifica
+            if bloque:
+                norm_bloque = normalize_text(bloque)
+                for exp in candidates:
+                    if exp.contenido and normalize_text(exp.contenido) == norm_cont:
+                        if exp.bloque and norm_bloque in normalize_text(exp.bloque):
+                            return exp
             for exp in candidates:
                 if exp.contenido and normalize_text(exp.contenido) == norm_cont:
                     return exp
             # Prioridad 1b: Búsqueda por Contenido Parcial
+            if bloque:
+                norm_bloque = normalize_text(bloque)
+                for exp in candidates:
+                    if exp.contenido:
+                        exp_norm = normalize_text(exp.contenido)
+                        if norm_cont in exp_norm or exp_norm in norm_cont:
+                            if exp.bloque and norm_bloque in normalize_text(exp.bloque):
+                                return exp
             for exp in candidates:
-                if exp.contenido and norm_cont in normalize_text(exp.contenido):
-                    return exp
+                if exp.contenido:
+                    exp_norm = normalize_text(exp.contenido)
+                    if norm_cont in exp_norm or exp_norm in norm_cont:
+                        return exp
 
-        # Prioridad 2: Búsqueda por Bloque (normalizado)
+        # Prioridad 2: Búsqueda por Bloque (normalizado) únicamente dentro del mismo bloque
         if bloque:
             norm_bloque = normalize_text(bloque)
             for exp in candidates:
-                if exp.bloque and norm_bloque in normalize_text(exp.bloque):
+                if exp.bloque and (norm_bloque in normalize_text(exp.bloque) or normalize_text(exp.bloque) in norm_bloque):
                     return exp
 
-        # Prioridad 3: Búsqueda genérica por asignatura
-        return candidates[0]
+        # Si no coincide ni contenido ni bloque, devolver None (nunca un tema aleatorio de otro bloque)
+        return None
     finally:
         db.close()
 

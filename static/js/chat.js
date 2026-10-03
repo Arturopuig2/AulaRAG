@@ -3,14 +3,9 @@ document.addEventListener('DOMContentLoaded', () => {
         window.marked.setOptions({ breaks: true, gfm: true });
     }
 
-    const chatForm = document.getElementById('chat-form');
-    const userInput = document.getElementById('user-input');
     const chatMessages = document.getElementById('chat-messages');
     const subjectButtons = document.querySelectorAll('.subject-btn');
     const subjectTitle = document.getElementById('current-subject-title');
-    const fileUpload = document.getElementById('file-upload');
-    const uploadStatus = document.getElementById('upload-status');
-    const audioToggle = document.getElementById('audio-toggle');
 
     // Syllabus Filter UI Elements
     const syllabusFilters = document.getElementById('syllabus-filters');
@@ -32,11 +27,92 @@ document.addEventListener('DOMContentLoaded', () => {
         str = str.replace(/^#{1,6}\s*(?:LECCI[ÓO]N|LECCI[ÒO]|TEOR[ÍI]A)\s*(?:TE[ÓO]RICA|TE[ÒO]RICA)?\s*(?:DE\s+[^\n:]+)?:?[^\n]*\n*/gmi, '');
         // Strip residual brackets
         str = str.replace(/\[\s*(?:INCORRECTE|CORRECTE|INCORRECTO|CORRECTO)\s*\]/gi, '');
+
+        // Clean LaTeX formulas and symbols ($...$, \text{}, \frac{}{}, \times, etc.)
+        str = str.replace(/\\+text\{([^}]+)\}/g, '$1');
+        while (str.includes('\\frac') || str.includes('frac{')) {
+            const newStr = str.replace(/\\+frac\{([^{}]+)\}\{([^{}]+)\}/g, (m, num, den) => {
+                const numStr = (num.includes(' ') || num.includes('+') || num.includes('-')) ? `(${num.trim()})` : num.trim();
+                const denStr = (den.includes(' ') || den.includes('+') || den.includes('-')) ? `(${den.trim()})` : den.trim();
+                return `${numStr} / ${denStr}`;
+            });
+            if (newStr === str) break;
+            str = newStr;
+        }
+        str = str.replace(/\\+rightarrow\b/g, '->');
+        str = str.replace(/\\+leftarrow\b/g, '<-');
+        str = str.replace(/\\+times\b/g, 'x');
+        str = str.replace(/\\+cdot\b/g, '·');
+        str = str.replace(/\\+div\b/g, ':');
+        str = str.replace(/\\+le\b/g, '<=');
+        str = str.replace(/\\+ge\b/g, '>=');
+        str = str.replace(/\\+neq\b/g, '!=');
+        str = str.replace(/\\+approx\b/g, '≈');
+        // Remove $$...$$ and $...$ delimiters
+        str = str.replace(/\$\$([^$]+)\$\$/g, '$1');
+        str = str.replace(/\$([^$\n]+)\$/g, '$1');
+
         // Convert ---### or --- ### into double newline headers
         str = str.replace(/---+\s*(#{1,6}\s*)/g, '\n\n$1');
         // Ensure headings are properly isolated on new lines (skipping preceding # to avoid corrupting ## or ###)
         str = str.replace(/([^\n#])\s*(#{1,6}\s+)/g, '$1\n\n$2');
         return str.trim();
+    }
+
+    // Helper to verify if a content field actually contains meaningful text/data
+    function hasUsableContent(val) {
+        if (!val || typeof val !== 'string') return false;
+        const trimmed = val.trim();
+        if (!trimmed) return false;
+        if (trimmed === '[]' || trimmed === '{}' || trimmed === '""' || trimmed === 'null' || trimmed === 'undefined') {
+            return false;
+        }
+        try {
+            const parsed = JSON.parse(trimmed);
+            if (Array.isArray(parsed)) {
+                return parsed.some(item => typeof item === 'string' ? item.trim().length > 0 : Boolean(item));
+            }
+            if (typeof parsed === 'object' && parsed !== null) {
+                return Object.keys(parsed).length > 0;
+            }
+        } catch (e) {
+            // Plain text string, not JSON
+        }
+        return true;
+    }
+
+    // Helper to generate Theory / Easier / Examples action buttons respecting:
+    // 1) Content availability (never shows button if no content is in DB) & admin visibility switches
+    // 2) Single-click rule (never shows button again if already clicked/displayed for this topic)
+    function getTheoryActionButtonsHtml(btnElParam = false) {
+        const exp = window._currentExpData;
+        if (!exp) return '';
+
+        const hasTheory = hasUsableContent(exp.content) && (exp.show_theory !== false);
+        const hasEasier = hasUsableContent(exp.easier_version) && (exp.show_easier !== false);
+        const hasExamples = hasUsableContent(exp.examples) && (exp.show_examples !== false);
+
+        const fnParam = btnElParam ? ', this' : '';
+        const theoryBtnHtml = (!window._hasTheoryAppeared && hasTheory)
+            ? `<button class="theory-btn btn-theory" onclick="window.handleTheoryAction('theory'${fnParam})">📖 Teoría</button>`
+            : '';
+        const easierBtnHtml = (!window._hasEasierAppeared && hasEasier)
+            ? `<button class="theory-btn btn-easier" onclick="window.handleTheoryAction('easier'${fnParam})">💡 Más fácil</button>`
+            : '';
+        const exampleBtnHtml = (!window._hasExampleAppeared && hasExamples)
+            ? `<button class="theory-btn btn-example" onclick="window.handleTheoryAction('example'${fnParam})">📝 Ejemplo</button>`
+            : '';
+
+        if (!theoryBtnHtml && !easierBtnHtml && !exampleBtnHtml) {
+            return '';
+        }
+
+        return `
+        <div class="theory-action-buttons">
+            ${theoryBtnHtml}
+            ${easierBtnHtml}
+            ${exampleBtnHtml}
+        </div>`;
     }
 
     // Store chat history HTML per subject
@@ -81,41 +157,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let audioEnabled = false;
 
-    // Modern Outline SVG Icons
-    const muteIcon = `<svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>`;
-    const soundIcon = `<svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>`;
 
-    // Initial load
-    if (audioToggle) {
-        audioToggle.innerHTML = muteIcon;
-
-        // Toggle Audio
-        audioToggle.addEventListener('click', () => {
-            audioEnabled = !audioEnabled;
-            if (audioEnabled) {
-                audioToggle.innerHTML = soundIcon;
-                audioToggle.title = "Desactivar Narración por Voz";
-                audioToggle.classList.remove('muted');
-                // Try playing a silent utterance to unlock audio context on iOS/Safari
-                try {
-                    const unlock = new SpeechSynthesisUtterance('');
-                    window.speechSynthesis.speak(unlock);
-                } catch (e) { }
-            } else {
-                audioToggle.innerHTML = muteIcon;
-                audioToggle.title = "Activar Narración por Voz";
-                audioToggle.classList.add('muted');
-                if (window.speechSynthesis) window.speechSynthesis.cancel();
-            }
-        });
-    }
 
     // Subject theme colors
     const themes = {
-        'matematicas': { title: 'Pizarra Digital - Matemáticas', color: 'var(--color-blue)', name: 'Mates' },
-        'lengua': { title: 'Pizarra Digital - Lengua', color: 'var(--color-green)', name: 'Lengua' },
-        'valenciano': { title: 'Pizarra Digital - Valencià', color: 'var(--color-orange)', name: 'Valencià' },
-        'ingles': { title: 'Pizarra Digital - Inglés', color: 'var(--color-yellow)', name: 'Inglés' }
+        'matematicas': { title: 'Pizarra', color: 'var(--color-blue)', name: 'Mates' },
+        'lengua': { title: 'Pizarra', color: 'var(--color-green)', name: 'Lengua' },
+        'valenciano': { title: 'Pizarra', color: 'var(--color-orange)', name: 'Valencià' },
+        'ingles': { title: 'Pizarra', color: 'var(--color-yellow)', name: 'Inglés' }
     };
 
     let currentSubject = 'matematicas';
@@ -149,6 +198,13 @@ document.addEventListener('DOMContentLoaded', () => {
             // Reset active session topic filters except for course
             activeSessionBloque = "";
             activeSessionContenido = "";
+            window._hasTheoryAppeared = false;
+            window._hasEasierAppeared = false;
+            window._hasExampleAppeared = false;
+            window._isTheoryActive = false;
+            window._isEasierActive = false;
+            window._isExampleActive = false;
+            window._currentExpData = null;
 
             // Save current subject's chat history
             chatHistoriesHTML[currentSubject] = chatMessages.innerHTML;
@@ -183,7 +239,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (chatHistoriesHTML[currentSubject]) {
                 chatMessages.innerHTML = chatHistoriesHTML[currentSubject];
             } else {
-                let welcomeText = "¡Hola! Soy tu chat de teoría. ¿Qué quieres repasar hoy? 😊";
+                let welcomeText = "¡Hola! ¿Qué quieres repasar hoy? 😊";
                 if (currentSubject === 'valenciano') {
                     welcomeText = "Hola! Què repassem hui? 😊";
                 }
@@ -196,16 +252,13 @@ document.addEventListener('DOMContentLoaded', () => {
                     </div>`;
             }
 
-            // Update Input Placeholder
+            // Update Action Button Text
             if (currentSubject === 'valenciano') {
-                if (userInput) userInput.placeholder = "Pregunta el que vulgues...";
-                if (btnEstudiar) btnEstudiar.textContent = "Anem a repassar!";
+                if (btnEstudiar) btnEstudiar.textContent = "Anem!";
             } else if (currentSubject === 'ingles') {
-                if (userInput) userInput.placeholder = "Pregunta lo que quieras...";
                 if (btnEstudiar) btnEstudiar.textContent = "Let's go!";
             } else {
-                if (userInput) userInput.placeholder = "Pregunta lo que quieras...";
-                if (btnEstudiar) btnEstudiar.textContent = "¡Vamos a repasar!";
+                if (btnEstudiar) btnEstudiar.textContent = "¡Vamos!";
             }
 
             smartScrollToBottom();
@@ -506,9 +559,16 @@ document.addEventListener('DOMContentLoaded', () => {
             window._currentTopicUserMsg = lastUserMsg;
         }
 
+        window._hasTheoryAppeared = false;
+        window._hasEasierAppeared = false;
+        window._hasExampleAppeared = false;
         window._isTheoryActive = false;
         window._isEasierActive = false;
         window._isExampleActive = false;
+        window._currentExpData = null;
+
+        // Clean any existing action buttons from previous topics in the chat
+        document.querySelectorAll('.theory-action-buttons').forEach(el => el.remove());
 
         // ── TOPIC INITIAL CARD (Media + Action Buttons) ─────────────────
         let videoUrl = null;
@@ -520,6 +580,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const expResp = await fetch(`/explanations/get?${expParams}`);
             if (expResp.ok) {
                 const expData = await expResp.json();
+                window._currentExpData = expData;
                 videoUrl = expData.video_url || null;
                 visualUrl = expData.visual_url || null;
             }
@@ -527,10 +588,30 @@ document.addEventListener('DOMContentLoaded', () => {
             console.error(e);
         }
 
-        addMessage('', 'assistant', true, false, true, visualUrl, null, false, videoUrl, true);
+        const hasVideo = videoUrl && videoUrl.trim();
+        const hasTheory = window._currentExpData && hasUsableContent(window._currentExpData.content) && (window._currentExpData.show_theory !== false);
+        const hasEasier = window._currentExpData && hasUsableContent(window._currentExpData.easier_version) && (window._currentExpData.show_easier !== false);
+        const hasExamples = window._currentExpData && hasUsableContent(window._currentExpData.examples) && (window._currentExpData.show_examples !== false);
 
-        // Enforce smooth scroll alignment to top of new topic card synchronously
-        scrollToCurrentTopic(true);
+        if (hasVideo) {
+            addMessage('', 'assistant', true, false, true, visualUrl, null, false, videoUrl, true);
+            scrollToCurrentTopic(true);
+        } else if (hasTheory) {
+            window._hasTheoryAppeared = true;
+            window._isTheoryActive = true;
+            window._isEasierActive = false;
+            window._isExampleActive = false;
+            addMessageWithTypewriter(window._currentExpData.content, visualUrl, null);
+        } else if (hasEasier || hasExamples || visualUrl) {
+            addMessage('', 'assistant', true, false, true, visualUrl, null, false, null, true);
+            scrollToCurrentTopic(true);
+        } else {
+            const notFoundMsg = (currentSubject === 'valenciano')
+                ? "Aquest tema encara no té una explicació teòrica guardada."
+                : "Este tema aún no dispone de una explicación teórica guardada.";
+            addMessage(notFoundMsg, 'assistant', false, false, false, null, null, true, null, true);
+            scrollToCurrentTopic(true);
+        }
     });
 
 
@@ -672,22 +753,10 @@ document.addEventListener('DOMContentLoaded', () => {
                                     mediaHtml += `<div class="message-media"><img src="${vUrl}" alt="Ilustración del libro" class="chat-img" onclick="window.open('${vUrl}')"></div>`;
                                 }
 
-                                const theoryBtnHtml = !window._isTheoryActive
-                                    ? `<button class="theory-btn btn-theory" onclick="window.handleTheoryAction('theory')">📖 Teoría</button>`
-                                    : '';
-                                const easierBtnHtml = !window._isEasierActive 
-                                    ? `<button class="theory-btn btn-easier" onclick="window.handleTheoryAction('easier')">💡 Más fácil</button>`
-                                    : '';
-                                const exampleBtnHtml = !window._isExampleActive 
-                                    ? `<button class="theory-btn btn-example" onclick="window.handleTheoryAction('example')">📝 Ejemplo</button>`
-                                    : '';
-
-                                const actionButtonsHtml = `
-                                <div class="theory-action-buttons">
-                                    ${theoryBtnHtml}
-                                    ${easierBtnHtml}
-                                    ${exampleBtnHtml}
-                                </div>`;
+                                const actionButtonsHtml = getTheoryActionButtonsHtml(false);
+                                if (actionButtonsHtml) {
+                                    document.querySelectorAll('.theory-action-buttons').forEach(el => el.remove());
+                                }
 
                                 contentEl.innerHTML = mediaHtml + marked.parse(finalMarkdown) + actionButtonsHtml;
                                 window._currentStreamVisualUrl = null;
@@ -710,23 +779,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    if (chatForm) {
-        chatForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
 
-            const message = userInput ? userInput.value.trim() : '';
-            if (!message) return;
-
-            // Add User Message (visible)
-            addMessage(message, 'user');
-
-            // Clear input
-            if (userInput) userInput.value = '';
-
-            // Hit the backend
-            await sendMessageToBackend(message, false);
-        });
-    }
 
 function renderVideoMediaHtml(videoUrl) {
     if (!videoUrl || !videoUrl.trim()) return '';
@@ -789,23 +842,6 @@ function renderVideoMediaHtml(videoUrl) {
         let displayedLength = 0;
         let animId = null;
 
-        const theoryBtnHtml = !window._isTheoryActive
-            ? `<button class="theory-btn btn-theory" onclick="window.handleTheoryAction('theory')">📖 Teoría</button>`
-            : '';
-        const easierBtnHtml = !window._isEasierActive 
-            ? `<button class="theory-btn btn-easier" onclick="window.handleTheoryAction('easier')">💡 Más fácil</button>`
-            : '';
-        const exampleBtnHtml = !window._isExampleActive 
-            ? `<button class="theory-btn btn-example" onclick="window.handleTheoryAction('example')">📝 Ejemplo</button>`
-            : '';
-
-        const actionButtonsHtml = `
-        <div class="theory-action-buttons">
-            ${theoryBtnHtml}
-            ${easierBtnHtml}
-            ${exampleBtnHtml}
-        </div>`;
-
         function renderStep() {
             if (displayedLength < rawText.length) {
                 const diff = rawText.length - displayedLength;
@@ -820,6 +856,10 @@ function renderVideoMediaHtml(videoUrl) {
             } else {
                 if (animId) cancelAnimationFrame(animId);
                 const safeFinal = cleanMarkdownText(rawText);
+                const actionButtonsHtml = getTheoryActionButtonsHtml(false);
+                if (actionButtonsHtml) {
+                    document.querySelectorAll('.theory-action-buttons').forEach(el => el.remove());
+                }
                 contentEl.innerHTML = mediaHtml + marked.parse(safeFinal) + actionButtonsHtml;
                 if (audioEnabled && window.speechSynthesis) {
                     speakText(safeFinal.replace(/<[^>]*>/g, ''));
@@ -960,22 +1000,14 @@ function renderVideoMediaHtml(videoUrl) {
 
         let theoryActionButtonsHtml = '';
         if (sender === 'assistant' && !interactiveButtonsHtml && !preventTheoryButtons && !formattedText.includes('theory-action-buttons')) {
-            const theoryBtnHtml = !window._isTheoryActive
-                ? `<button class="theory-btn btn-theory" onclick="window.handleTheoryAction('theory', this)">📖 Teoría</button>`
-                : '';
-            const easierBtnHtml = !window._isEasierActive 
-                ? `<button class="theory-btn btn-easier" onclick="window.handleTheoryAction('easier', this)">💡 Más fácil</button>`
-                : '';
-            const exampleBtnHtml = !window._isExampleActive 
-                ? `<button class="theory-btn btn-example" onclick="window.handleTheoryAction('example', this)">📝 Ejemplo</button>`
-                : '';
+            theoryActionButtonsHtml = getTheoryActionButtonsHtml(true);
+            if (theoryActionButtonsHtml) {
+                document.querySelectorAll('.theory-action-buttons').forEach(el => el.remove());
+            }
+        }
 
-            theoryActionButtonsHtml = `
-            <div class="theory-action-buttons">
-                ${theoryBtnHtml}
-                ${easierBtnHtml}
-                ${exampleBtnHtml}
-            </div>`;
+        if (!mediaHtml && !textContent.trim() && !interactiveButtonsHtml && !theoryActionButtonsHtml) {
+            return;
         }
 
         contentEl.innerHTML = mediaHtml + formattedText + interactiveButtonsHtml + theoryActionButtonsHtml;
@@ -1116,18 +1148,16 @@ function renderVideoMediaHtml(videoUrl) {
     }
 
     window.handleTheoryAction = function(action, btnEl) {
-        // Remove theory buttons from DOM when an option is selected
-        if (btnEl) {
-            const parentBtns = btnEl.closest('.theory-action-buttons');
-            if (parentBtns) parentBtns.remove();
-        } else {
-            document.querySelectorAll('.theory-action-buttons').forEach(el => el.remove());
-        }
+        // Remove ALL existing theory action buttons from DOM as soon as any action is clicked
+        document.querySelectorAll('.theory-action-buttons').forEach(el => el.remove());
 
         if (action === 'theory') {
+            window._hasTheoryAppeared = true;
             window._isTheoryActive = true;
+            window._isEasierActive = false;
+            window._isExampleActive = false;
             const userMsg = (currentSubject === 'valenciano') 
-                ? "Quiero veure la teoria d'aquest tema." 
+                ? "Vull veure la teoria d'aquest tema." 
                 : "Quiero ver la teoría de este tema.";
             addMessage(userMsg, 'user', false, false, false, null, null, false, null, true);
             const lastUserMsg = chatMessages.querySelector('.message.user:last-child');
@@ -1151,7 +1181,8 @@ function renderVideoMediaHtml(videoUrl) {
                     const expResp = await fetch(`/explanations/get?${expParams}`);
                     if (expResp.ok) {
                         const expData = await expResp.json();
-                        if (expData.content) {
+                        window._currentExpData = expData;
+                        if (hasUsableContent(expData.content)) {
                             removeMessage(loadingId);
                             addMessageWithTypewriter(expData.content, expData.visual_url, null);
                             staticFound = true;
@@ -1166,11 +1197,14 @@ function renderVideoMediaHtml(videoUrl) {
                     const notFoundMsg = (currentSubject === 'valenciano')
                         ? "Aquest tema encara no té una explicació teòrica guardada."
                         : "Este tema aún no dispone de una explicación teórica guardada.";
-                    addMessage(notFoundMsg, 'assistant');
+                    addMessage(notFoundMsg, 'assistant', false, false, false, null, null, true);
                 }
             })();
         } else if (action === 'easier') {
+            window._hasEasierAppeared = true;
+            window._isTheoryActive = false;
             window._isEasierActive = true;
+            window._isExampleActive = false;
             const userMsg = (currentSubject === 'valenciano') 
                 ? "Pots explicar-ho de forma més fàcil?" 
                 : "¿Me lo puedes explicar más fácil?";
@@ -1196,7 +1230,8 @@ function renderVideoMediaHtml(videoUrl) {
                     const expResp = await fetch(`/explanations/get?${expParams}`);
                     if (expResp.ok) {
                         const expData = await expResp.json();
-                        if (expData.easier_version && expData.easier_version.trim()) {
+                        window._currentExpData = expData;
+                        if (hasUsableContent(expData.easier_version)) {
                             removeMessage(loadingId);
                             addMessageWithTypewriter(expData.easier_version.trim(), expData.easier_visual_url || expData.visual_url, null);
                             staticFound = true;
@@ -1211,10 +1246,13 @@ function renderVideoMediaHtml(videoUrl) {
                     const notFoundMsg = (currentSubject === 'valenciano')
                         ? "Aquest tema encara no té una versió adaptada ('Més fàcil') guardada."
                         : "Este tema aún no dispone de una versión adaptada ('Más fácil') guardada.";
-                    addMessage(notFoundMsg, 'assistant');
+                    addMessage(notFoundMsg, 'assistant', false, false, false, null, null, true);
                 }
             })();
         } else if (action === 'example') {
+            window._hasExampleAppeared = true;
+            window._isTheoryActive = false;
+            window._isEasierActive = false;
             window._isExampleActive = true;
             const userMsg = (currentSubject === 'valenciano') 
                 ? "Dona'm un altre exemple pràctic." 
@@ -1241,13 +1279,14 @@ function renderVideoMediaHtml(videoUrl) {
                     const expResp = await fetch(`/explanations/get?${expParams}`);
                     if (expResp.ok) {
                         const expData = await expResp.json();
-                        if (expData.examples && expData.examples.trim()) {
+                        window._currentExpData = expData;
+                        if (hasUsableContent(expData.examples)) {
                             removeMessage(loadingId);
                             let formattedEx = expData.examples.trim();
                             try {
                                 const parsed = JSON.parse(formattedEx);
                                 if (Array.isArray(parsed)) {
-                                    formattedEx = parsed.map(ex => String(ex).replace(/^•\s*/, '').trim()).join('\n\n');
+                                    formattedEx = parsed.map(ex => String(ex).replace(/^•\s*/, '').trim()).filter(Boolean).join('\n\n');
                                 }
                             } catch(e){}
                             addMessageWithTypewriter(formattedEx, expData.examples_visual_url || expData.visual_url, null);
@@ -1263,7 +1302,7 @@ function renderVideoMediaHtml(videoUrl) {
                     const notFoundMsg = (currentSubject === 'valenciano')
                         ? "Aquest tema encara no té exemples pràctics guardats."
                         : "Este tema aún no dispone de ejemplos prácticos guardados.";
-                    addMessage(notFoundMsg, 'assistant');
+                    addMessage(notFoundMsg, 'assistant', false, false, false, null, null, true);
                 }
             })();
         }

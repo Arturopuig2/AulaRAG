@@ -374,6 +374,37 @@ body {
     box-shadow: 0 4px 8px rgba(59, 130, 246, 0.25);
 }
 
+.header-profile {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 14px;
+    border-radius: 20px;
+    background: #f8fafc;
+    border: 1.5px solid #e2e8f0;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.header-profile:hover {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+}
+
+.sidebar-admin-container {
+    margin-top: 15px;
+    padding-top: 14px;
+    border-top: 1px solid #eaebed;
+}
+
+.sidebar-admin-container .admin-btn {
+    width: 100%;
+    justify-content: center;
+    box-sizing: border-box;
+    text-align: center;
+}
+
 .subject-info {
     display: flex;
     flex-direction: column;
@@ -495,6 +526,33 @@ body {
 
 .bubble strong {
     font-weight: 800;
+}
+
+.bubble ol {
+    margin: 10px 0 14px 0;
+    padding-left: 2.2em;
+    list-style-type: decimal;
+    list-style-position: outside;
+}
+
+.bubble ol > li {
+    margin-bottom: 8px;
+    padding-left: 6px;
+    line-height: 1.5;
+}
+
+.bubble ol > li::marker {
+    font-weight: 700;
+}
+
+.bubble ul {
+    margin: 8px 0 12px 0;
+    padding-left: 1.6em;
+}
+
+.bubble ul > li {
+    margin-bottom: 6px;
+    line-height: 1.5;
 }
 
 .chat-cursor {

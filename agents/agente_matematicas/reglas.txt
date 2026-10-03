@@ -15,6 +15,7 @@
 
 4. REPRESENTACIÓN VISUAL DE OPERACIONES:
    - Para las fracciones, divisiones o fórmulas, utiliza representaciones tipográficas claras (ej. usando la barra inclinada '/' o bloques matemáticos sencillos en texto) y describe detalladamente el numerador, denominador, dividendo y divisor.
+   - PROHIBIDO TOTALMENTE el uso de marcas o código LaTeX ($...$, $$...$$, \text{}, \frac{}{}, \times, \div, \le, \ge, \rightarrow). Todas las fórmulas, ecuaciones y números deben escribirse en texto plano claro y Markdown estándar (por ejemplo: Media = (Suma de todos los datos) / (Número total de datos) o a / b).
 
 5. EJEMPLIFICACIÓN:
    - Proporciona ejemplos claros y representaciones visuales simples cuando sea útil.

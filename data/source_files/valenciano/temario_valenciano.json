@@ -167,8 +167,43 @@
     {
       "curso": "5º de primaria",
       "bloques": {
-        "Ortografia": [],
-        "Gramàtica": []
+        "Ortografia": [
+          "Els sons de la X",
+          "M, N, MP",
+          "El so de S sorda: S, SS",
+          "El so de S sorda: derivats amb SS",
+          "El so de S sorda: C, Ç",
+          "El so de S sorda: SC, C",
+          "El so de S sonora: S, Z",
+          "El so de S sonora: formació de femenins",
+          "L’apòstrof",
+          "La contracció",
+          "L’accent diacrític",
+          "Paraules compostes",
+          "Els dos punts i els punts suspensius",
+          "Per què, perquè, per a què",
+          "Que o què",
+          "Repàs: identificar els dígrafs",
+          "Repàs S sorda: S, SS, C, Ç",
+          "Repàs: casos especials de G i J",
+          "Repàs: paraules agudes, planes i esdrúixoles",
+          "Repàs: els accents i la dièresi"
+        ],
+        "Gramàtica": [
+          "El gènere dels adjectius",
+          "Identificació i classificació d’adverbis",
+          "Les preposicions",
+          "Les conjuncions",
+          "Les interjeccions",
+          "Els connectors textuals",
+          "Infinitiu, gerundi i participi",
+          "Verbs regulars i irregulars",
+          "El subjuntiu",
+          "Les oracions",
+          "El subjecte i el predicat",
+          "Les frases fetes",
+          "Les paraules homònimes"
+        ]
       }
     },
     {

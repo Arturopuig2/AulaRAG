@@ -73,14 +73,32 @@ def _generate_identifier(prefix: str, subject: str, grade: int, dificultad: str,
     next_n = (max(numbers) + 1) if numbers else 1
     return f"{base}{next_n:04d}"
 
+async def require_admin(request: Request, db: Session = Depends(get_db)) -> User:
+    try:
+        user = await get_current_user(request, db)
+    except Exception as e:
+        print(f"[AUTH_DEBUG] Usuario no autenticado: {str(e)}")
+        raise HTTPException(status_code=401, detail="No autenticado")
+
+    if not user.is_admin:
+        print(f"[AUTH_DEBUG] Usuario {user.email} no es admin")
+        raise HTTPException(status_code=403, detail="Acceso solo para administradores")
+    return user
+
+
 @router.post("/verify-toggle")
 async def verify_toggle(request: Request, db: Session = Depends(get_db)):
     """Toggles the 'is_verified' status for an explanation."""
     try:
         user = await require_admin(request, db)
+    except HTTPException as he:
+        return JSONResponse({"error": he.detail}, status_code=he.status_code)
+
+    try:
         data = await request.json()
         item_id = data.get("id")
         is_verified = data.get("is_verified")
+        item_type = data.get("type", "explanation")
         
         item = db.query(Explanation).filter(Explanation.id == item_id).first()
         
@@ -119,18 +137,6 @@ async def status_toggle_final(request: Request, db: Session = Depends(get_db)):
     except Exception as e:
         print(f"[ADMIN_ERROR] Status toggle failed: {str(e)}")
         return JSONResponse({"error": str(e)}, status_code=500)
-
-async def require_admin(request: Request, db: Session = Depends(get_db)) -> User:
-    try:
-        user = await get_current_user(request, db)
-    except Exception as e:
-        print(f"[AUTH_DEBUG] Usuario no autenticado: {str(e)}")
-        raise HTTPException(status_code=401, detail="No autenticado")
-
-    if not user.is_admin:
-        print(f"[AUTH_DEBUG] Usuario {user.email} no es admin")
-        raise HTTPException(status_code=403, detail="Acceso solo para administradores")
-    return user
 
 
 # ── Pages ─────────────────────────────────────────────────────────────────────
@@ -738,16 +744,16 @@ async def generate_explanation_section_ai(payload: dict):
             )
         )
 
+        from ..multi_agent_system import AgenteAuditor
         raw = response.text.strip()
         if section == "examples":
             raw = re.sub(r'^```(?:json)?\s*', '', raw)
             raw = re.sub(r'\s*```$', '', raw)
             ex_list = json.loads(raw)
             if isinstance(ex_list, list):
-                ex_list = [re.sub(r'^•\s*', '', str(item)).strip() for item in ex_list]
+                ex_list = [AgenteAuditor.clean_latex_expressions(re.sub(r'^•\s*', '', str(item)).strip()) for item in ex_list]
             return {"result": ex_list}
         else:
-            from ..multi_agent_system import AgenteAuditor
             clean_text = AgenteAuditor.audit_and_clean(raw, subject)
             return {"result": clean_text}
 
