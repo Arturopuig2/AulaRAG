@@ -9,17 +9,26 @@
     --color-blue-hover: #3a8ee0;
     --color-blue-light: #e0efff;
 
-    --color-green: #4ade80;
-    --color-green-hover: #22c55e;
+    /* Lengua: Naranja del icono */
+    --color-orange: #f97316;
+    --color-orange-hover: #ea580c;
+    --color-orange-light: #fff7ed;
+
+    /* Valencià: Verde del icono */
+    --color-green: #70a800;
+    --color-green-hover: #588500;
+    --color-green-light: #f7fee7;
+
+    /* Inglés: Morado del icono */
+    --color-purple: #9333ea;
+    --color-purple-hover: #7e22ce;
+    --color-purple-light: #faf5ff;
 
     --color-red: #f87171;
     --color-red-hover: #ef4444;
 
     --color-yellow: #facc15;
     --color-yellow-hover: #eab308;
-
-    --color-orange: #f97316;
-    --color-orange-hover: #ea580c;
 
     --border-radius-lg: 24px;
     --border-radius-xl: 32px;
@@ -161,9 +170,19 @@ body {
     box-shadow: 0 4px 12px rgba(79, 168, 255, 0.4);
 }
 
+.btn-orange.active {
+    background: var(--color-orange);
+    box-shadow: 0 4px 12px rgba(249, 115, 22, 0.4);
+}
+
 .btn-green.active {
     background: var(--color-green);
-    box-shadow: 0 4px 12px rgba(74, 222, 128, 0.4);
+    box-shadow: 0 4px 12px rgba(112, 168, 0, 0.4);
+}
+
+.btn-purple.active {
+    background: var(--color-purple);
+    box-shadow: 0 4px 12px rgba(147, 51, 234, 0.4);
 }
 
 .btn-red.active {
@@ -175,11 +194,6 @@ body {
     background: var(--color-yellow);
     color: #333;
     box-shadow: 0 4px 12px rgba(250, 204, 21, 0.4);
-}
-
-.btn-orange.active {
-    background: var(--color-orange);
-    box-shadow: 0 4px 12px rgba(249, 115, 22, 0.4);
 }
 
 .icon {
@@ -272,7 +286,7 @@ body {
 
 .filter-group select:focus {
     outline: none;
-    border-color: var(--color-blue);
+    border-color: var(--active-subject-color, var(--color-blue));
 }
 
 .filter-group select:disabled {
@@ -403,6 +417,52 @@ body {
     justify-content: center;
     box-sizing: border-box;
     text-align: center;
+}
+
+.verify-toggle-btn {
+    width: 100%;
+    margin-top: 8px;
+    padding: 9px 12px;
+    border-radius: 12px;
+    border: 1.5px solid #e2e8f0;
+    background: #f8fafc;
+    color: #94a3b8;
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: not-allowed;
+    transition: all 0.2s ease;
+    box-sizing: border-box;
+}
+
+.verify-toggle-btn:not(:disabled) {
+    cursor: pointer;
+}
+
+.verify-toggle-btn.is-verified {
+    background: #dcfce7;
+    border-color: #86efac;
+    color: #166534;
+}
+
+.verify-toggle-btn.is-verified:hover:not(:disabled) {
+    background: #bbf7d0;
+    border-color: #4ade80;
+}
+
+.verify-toggle-btn.not-verified {
+    background: #fef3c7;
+    border-color: #fcd34d;
+    color: #92400e;
+}
+
+.verify-toggle-btn.not-verified:hover:not(:disabled) {
+    background: #fde68a;
+    border-color: #f59e0b;
 }
 
 .subject-info {
@@ -620,8 +680,8 @@ body {
 
 .interactive-btn {
     background: white;
-    border: 2px solid var(--color-blue);
-    color: var(--color-blue);
+    border: 2px solid var(--active-subject-color, var(--color-blue));
+    color: var(--active-subject-color, var(--color-blue));
     padding: 12px 24px;
     border-radius: var(--border-radius-lg);
     font-size: 16px;
@@ -633,10 +693,10 @@ body {
 }
 
 .interactive-btn:hover:not(:disabled) {
-    background: var(--color-blue);
+    background: var(--active-subject-color, var(--color-blue));
     color: white;
     transform: translateY(-2px);
-    box-shadow: 0 6px 12px rgba(96, 165, 250, 0.3);
+    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.15);
 }
 
 .interactive-btn:active:not(:disabled) {
@@ -644,18 +704,18 @@ body {
 }
 
 .interactive-btn.loading {
-    background: var(--color-blue);
+    background: var(--active-subject-color, var(--color-blue));
     color: white;
-    box-shadow: 0 0 10px rgba(96, 165, 250, 0.4);
+    box-shadow: 0 0 10px rgba(0, 0, 0, 0.2);
     opacity: 1 !important;
     /* Keep it visible compared to others */
 }
 
 .interactive-btn.correct {
-    background: var(--color-green);
-    border-color: var(--color-green);
+    background: #22c55e;
+    border-color: #22c55e;
     color: white;
-    box-shadow: 0 0 15px rgba(74, 222, 128, 0.4);
+    box-shadow: 0 0 15px rgba(34, 197, 94, 0.4);
     opacity: 1 !important;
 }
 
@@ -845,19 +905,19 @@ body {
     width: 45px;
     height: 45px;
     border-radius: 50%;
-    background: var(--color-blue);
+    background: var(--active-subject-color, var(--color-blue));
     color: white;
     border: none;
     cursor: pointer;
     display: flex;
     justify-content: center;
     align-items: center;
-    transition: transform 0.2s, background 0.2s;
+    transition: transform 0.2s, background 0.2s, filter 0.2s;
 }
 
 .send-btn:hover {
     transform: scale(1.1);
-    background: var(--color-blue-hover);
+    filter: brightness(0.92);
 }
 
 @media (max-width: 768px) {
@@ -1145,10 +1205,17 @@ body {
     box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
 }
 
-.btn-save:hover {
+.btn-save:hover:not(:disabled) {
     background: #2563eb;
-    transform: translateY(-1px);
-    box-shadow: 0 6px 16px rgba(59, 130, 246, 0.4);
+    box-shadow: 0 6px 16px rgba(59, 130, 246, 0.35);
+}
+
+.btn-save:disabled {
+    background: #cbd5e1;
+    color: #64748b;
+    cursor: not-allowed;
+    box-shadow: none;
+    transform: none;
 }
 
 .message.assistant .chat-img {
@@ -1185,4 +1252,126 @@ body {
     border-bottom: 2px solid #f59e0b !important;
     letter-spacing: 0.01em !important;
     display: block !important;
+}
+
+/* ==========================================================================
+   Corner Subject App Launcher (Esquina inferior izquierda)
+   ========================================================================== */
+.sidebar-app-launcher {
+    margin-top: auto;
+    padding-top: 14px;
+    border-top: 1px solid #eaebed;
+    position: sticky;
+    bottom: 0;
+    background: var(--sidebar-bg);
+    z-index: 10;
+}
+
+.app-launcher-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 10px;
+    background: #f8fafc;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 16px;
+    text-decoration: none;
+    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+    cursor: pointer;
+}
+
+.app-launcher-card:hover {
+    background: #ffffff;
+    border-color: var(--active-subject-color, #4FA8FF);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
+}
+
+.app-launcher-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: 13px;
+    object-fit: contain;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12);
+    flex-shrink: 0;
+    transition: transform 0.25s ease;
+}
+
+.app-launcher-card:hover .app-launcher-icon {
+    transform: scale(1.06);
+}
+
+.app-launcher-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.app-launcher-name {
+    font-size: 0.95rem;
+    font-weight: 800;
+    color: #1e293b;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.25;
+}
+
+.app-launcher-url {
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--active-subject-color, #3b82f6);
+    margin-top: 2px;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    transition: color 0.2s ease;
+}
+
+.app-launcher-card:hover .app-launcher-url {
+    text-decoration: underline;
+}
+
+.launcher-animate {
+    animation: launcherFadeIn 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes launcherFadeIn {
+    0% {
+        opacity: 0.4;
+        transform: scale(0.95);
+    }
+    100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@media (max-width: 768px) {
+    .sidebar-app-launcher {
+        position: fixed;
+        bottom: 16px;
+        left: 16px;
+        z-index: 999;
+        margin-top: 0;
+        padding-top: 0;
+        border-top: none;
+        background: transparent;
+    }
+
+    .app-launcher-card {
+        padding: 6px 10px;
+        background: rgba(255, 255, 255, 0.95);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
+        border: 1.5px solid #cbd5e1;
+    }
+
+    .app-launcher-icon {
+        width: 42px;
+        height: 42px;
+    }
 }

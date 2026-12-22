@@ -58,6 +58,22 @@ def run_migrations():
                         print(f"✅ Migration: Added column '{col_name}' to explanations table.")
                     except Exception as e:
                         print(f"⚠️ Migration column {col_name} notice: {e}")
+
+            # Check existing columns in users table
+            if DATABASE_URL.startswith("sqlite"):
+                u_cursor = conn.execute(text("PRAGMA table_info(users)"))
+                u_columns = [row[1] for row in u_cursor.fetchall()]
+            else:
+                u_cursor = conn.execute(text("SELECT column_name FROM information_schema.columns WHERE table_name='users'"))
+                u_columns = [row[0] for row in u_cursor.fetchall()]
+
+            if "google_id" not in u_columns:
+                try:
+                    conn.execute(text("ALTER TABLE users ADD COLUMN google_id VARCHAR"))
+                    conn.commit()
+                    print("✅ Migration: Added column 'google_id' to users table.")
+                except Exception as e:
+                    print(f"⚠️ Migration column google_id notice: {e}")
         except Exception as e:
             print(f"⚠️ Migration check error: {e}")
 

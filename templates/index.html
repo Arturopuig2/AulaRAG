@@ -9,7 +9,7 @@
     <link rel="icon" type="image/x-icon" href="/static/favicon.ico?v=40">
     <link rel="icon" type="image/png" sizes="32x32" href="/static/img/favicon-32x32.png?v=40">
     <link rel="apple-touch-icon" sizes="180x180" href="/static/img/apple-touch-icon.png?v=40">
-    <link rel="stylesheet" href="/static/css/style.css?v=502">
+    <link rel="stylesheet" href="/static/css/style.css?v=504">
     <link rel="stylesheet" href="/static/css/theory_content.css?v=501">
     <style>
         .message.assistant .bubble h1,
@@ -45,6 +45,43 @@
             letter-spacing: 0.01em !important;
             display: block !important;
         }
+
+        .license-locked-area {
+            pointer-events: none !important;
+            opacity: 0.4 !important;
+            filter: grayscale(0.5);
+            user-select: none;
+        }
+
+        .license-lock-banner {
+            margin: 64px auto 24px;
+            max-width: 520px;
+            background: #ffffff;
+            border: 2px solid #f59e0b;
+            border-radius: 18px;
+            padding: 24px;
+            text-align: center;
+            box-shadow: 0 10px 25px rgba(245, 158, 11, 0.12);
+        }
+
+        .profile-pointer-arrow {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            overflow: visible;
+            z-index: 5;
+        }
+
+        .license-box {
+            margin-top: 16px;
+            padding: 14px;
+            border-radius: 12px;
+            background: #f8fafc;
+            border: 1.5px solid #e2e8f0;
+        }
     </style>
 </head>
 
@@ -76,15 +113,15 @@
                         <span class="icon">📐</span>
                         <span class="label">Mates</span>
                     </button>
-                    <button class="subject-btn btn-green" data-subject="lengua">
+                    <button class="subject-btn btn-orange" data-subject="lengua">
                         <span class="icon">📚</span>
                         <span class="label">Lengua</span>
                     </button>
-                    <button class="subject-btn btn-orange" data-subject="valenciano">
+                    <button class="subject-btn btn-green" data-subject="valenciano">
                         <span class="icon">🦇</span>
                         <span class="label">Valencià</span>
                     </button>
-                    <button class="subject-btn btn-yellow" data-subject="ingles">
+                    <button class="subject-btn btn-purple" data-subject="ingles">
                         <span class="icon">🇬🇧</span>
                         <span class="label">Inglés</span>
                     </button>
@@ -108,9 +145,23 @@
                 </div>
 
                 <button id="btn-estudiar" class="btn-estudiar" disabled>¡Vamos!</button>
-                <div class="sidebar-admin-container">
-                    <a href="/admin/exercises" class="admin-btn">⚙️ Administrador</a>
+                <div class="sidebar-admin-container" id="sidebar-admin-container" style="display: none;">
+                    <a href="/admin/exercises" id="btn-admin-panel" class="admin-btn">⚙️ Administrador</a>
+                    <button type="button" id="btn-verify-toggle" class="verify-toggle-btn" style="display: none;" disabled title="Marca el contenido actual como Verificado o Sin verificar">
+                        ⏳ Sin contenido
+                    </button>
                 </div>
+            </div>
+
+            <!-- Corner Subject App Launcher (Esquina inferior izquierda) -->
+            <div id="sidebar-app-launcher" class="sidebar-app-launcher">
+                <a id="subject-app-link" href="https://mates.webapp.aulaitbook.com/" target="_blank" rel="noopener noreferrer" class="app-launcher-card" title="Abrir Aula Mates en una nueva pestaña">
+                    <img id="subject-app-icon" src="/static/img/icono_mates_2023.webp" alt="Icono Aula Mates 2023" class="app-launcher-icon">
+                    <div class="app-launcher-info">
+                        <span class="app-launcher-name" id="subject-app-name">Aula Mates</span>
+                        <span class="app-launcher-url" id="subject-app-url">Abrir app ↗</span>
+                    </div>
+                </a>
             </div>
         </aside>
 
@@ -118,14 +169,35 @@
         <main class="chat-container">
             <header class="chat-header">
                 <h2 id="current-subject-title">Pizarra</h2>
-                <div class="header-tools">
+                <div class="header-tools" style="display: flex; align-items: center; gap: 10px;">
                     <div class="header-profile" onclick="openProfileModal()" title="Ver mi Perfil">
                         <div class="avatar" id="user-avatar-btn" style="font-size: 1.1rem; width: 32px; height: 32px; background: #e2e8f0; border-radius: 50%; display: flex; align-items: center; justify-content: center; line-height: 1; padding: 0;">👨‍🎓</div>
                         <span id="user-display-name" style="font-weight: 700; font-size: 0.92rem; color: #1e293b; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Cargando...</span>
-                        <button id="logout-btn" title="Cerrar sesión" onclick="event.stopPropagation(); logout()" style="background:none; border:none; cursor:pointer; font-size:1.05rem; padding: 2px 4px; border-radius: 6px; color: #64748b; display: flex; align-items: center; transition: color 0.2s;" onmouseover="this.style.color='#ef4444'" onmouseout="this.style.color='#64748b'">⬅️</button>
                     </div>
+                    <button id="logout-btn" title="Cerrar sesión" aria-label="Cerrar sesión" onclick="logout()" style="background: #ffffff; border: 1px solid #e2e8f0; cursor: pointer; width: 38px; height: 38px; border-radius: 12px; color: #64748b; display: inline-flex; align-items: center; justify-content: center; transition: all 0.2s;" onmouseover="this.style.color='#ef4444'; this.style.borderColor='#fca5a5'; this.style.background='#fef2f2'" onmouseout="this.style.color='#64748b'; this.style.borderColor='#e2e8f0'; this.style.background='#ffffff'">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                            <polyline points="16 17 21 12 16 7"/>
+                            <line x1="21" y1="12" x2="9" y2="12"/>
+                        </svg>
+                    </button>
                 </div>
             </header>
+
+            <div id="license-lock-overlay" style="display: none; position: relative; flex: 1; padding: 24px; overflow-y: auto;">
+                <svg id="profile-pointer-arrow" class="profile-pointer-arrow" aria-hidden="true">
+                    <defs>
+                        <marker id="profile-arrowhead" markerWidth="10" markerHeight="10" refX="5" refY="5" orient="auto">
+                            <path d="M0,1 L9,5 L0,9 Z" fill="#f59e0b" />
+                        </marker>
+                    </defs>
+                    <path id="profile-pointer-path" d="" fill="none" stroke="#f59e0b" stroke-width="3" stroke-linecap="round" marker-end="url(#profile-arrowhead)" />
+                </svg>
+                <div id="license-lock-banner" class="license-lock-banner">
+                    <h3 id="license-lock-title" style="margin: 0 0 8px 0; color: #b45309; font-size: 1.25rem;">Licencia requerida</h3>
+                    <p id="license-lock-desc" style="margin: 0; color: #475569; font-size: 0.98rem; line-height: 1.5; font-weight: 600;">Accede a perfil, pon tu nombre y añade una licencia.</p>
+                </div>
+            </div>
 
             <div class="chat-messages" id="chat-messages">
                 <!-- Welcome Message -->
@@ -145,35 +217,38 @@
                 <div class="modal-avatar-preview">👨‍🎓</div>
                 <div>
                     <h2 class="modal-title">Mi Perfil</h2>
-                    <p class="modal-subtitle">Configura tus datos de alumno</p>
+                    <p class="modal-subtitle">Configura tus datos</p>
                 </div>
                 <button type="button" class="modal-close-btn" onclick="closeProfileModal()">✖</button>
             </div>
 
             <form id="profile-form" onsubmit="saveProfile(event)">
                 <div class="form-group">
-                    <label for="profile-name-input">Nombre del Alumno/a</label>
+                    <label for="profile-name-input">Nombre</label>
                     <input type="text" id="profile-name-input" class="profile-input" required
-                        placeholder="Tu nombre...">
+                        placeholder="Tu nombre..." oninput="updateSaveButtonState()">
                 </div>
 
                 <div class="form-group">
-                    <label>Curso Actual (Educación Primaria)</label>
-                    <div class="profile-course-grid">
-                        <button type="button" class="profile-course-btn" data-grade="1"
-                            onclick="selectProfileGrade(1)">1º</button>
-                        <button type="button" class="profile-course-btn" data-grade="2"
-                            onclick="selectProfileGrade(2)">2º</button>
-                        <button type="button" class="profile-course-btn" data-grade="3"
-                            onclick="selectProfileGrade(3)">3º</button>
-                        <button type="button" class="profile-course-btn" data-grade="4"
-                            onclick="selectProfileGrade(4)">4º</button>
-                        <button type="button" class="profile-course-btn" data-grade="5"
-                            onclick="selectProfileGrade(5)">5º</button>
-                        <button type="button" class="profile-course-btn" data-grade="6"
-                            onclick="selectProfileGrade(6)">6º</button>
+                    <label>Licencia de Acceso</label>
+                    <div class="license-box">
+                        <div id="profile-license-badge" style="font-size: 0.85rem; font-weight: 700; margin-bottom: 10px; color: #475569;">
+                            Estado: Comprobando...
+                        </div>
+                        <div style="display: flex; gap: 8px;">
+                            <input type="text" id="profile-license-input" class="profile-input"
+                                placeholder="Código de 9 caracteres (ej. ABC123XYZ)"
+                                oninput="updateActivateButtonState()"
+                                style="text-transform: uppercase; font-family: monospace; flex: 1; margin-bottom: 0;">
+                            <button type="button" id="btn-activate-license" onclick="activateUserLicense()"
+                                style="background: #2563eb; color: #fff; border: none; border-radius: 10px; padding: 0 14px; font-weight: 700; cursor: pointer; white-space: nowrap;">
+                                Activar
+                            </button>
+                        </div>
+                        <div id="license-status-msg"
+                            style="margin-top: 8px; font-size: 0.85rem; font-weight: 600; display: none;">
+                        </div>
                     </div>
-                    <input type="hidden" id="profile-grade-input" value="1">
                 </div>
 
                 <div id="profile-status-msg"
@@ -182,7 +257,7 @@
 
                 <div class="modal-actions">
                     <button type="button" class="btn-cancel" onclick="closeProfileModal()">Cancelar</button>
-                    <button type="submit" class="btn-save" id="btn-save-profile">💾 Guardar Cambios</button>
+                    <button type="submit" class="btn-save" id="btn-save-profile" disabled>💾 Guardar</button>
                 </div>
             </form>
         </div>
@@ -190,7 +265,7 @@
 
     <!-- Scripts -->
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-    <script src="/static/js/chat.js?v=409"></script>
+    <script src="/static/js/chat.js?v=413"></script>
     <script>
         let currentUserData = { name: '', grade: 1 };
 
@@ -208,11 +283,17 @@
                 if (data.name) {
                     currentUserData = data;
                     document.getElementById('user-display-name').textContent = data.name;
+                    if (data.is_admin) {
+                        const adminContainer = document.getElementById('sidebar-admin-container');
+                        if (adminContainer) adminContainer.style.display = 'block';
+                        const verifyBtn = document.getElementById('btn-verify-toggle');
+                        if (verifyBtn) verifyBtn.style.display = 'flex';
+                    }
                     if (data.grade) {
-                        selectProfileGrade(data.grade);
                         const btn = document.querySelector(`.course-btn[data-course="${data.grade}"]`);
                         if (btn) btn.click();
                     }
+                    applyLicenseLockState(data);
                 } else {
                     document.cookie = 'access_token=; path=/; max-age=0';
                     window.location.href = '/login';
@@ -228,32 +309,196 @@
             window.location.href = '/login';
         }
 
+        function updateSaveButtonState() {
+            const nameInput = document.getElementById('profile-name-input');
+            const saveBtn = document.getElementById('btn-save-profile');
+            if (!nameInput || !saveBtn) return;
+            const currentVal = nameInput.value.trim();
+            const originalVal = (currentUserData.name || '').trim();
+            saveBtn.disabled = !currentVal || currentVal === originalVal;
+        }
+
         function openProfileModal() {
             document.getElementById('profile-name-input').value = currentUserData.name || '';
-            selectProfileGrade(currentUserData.grade || 1);
             document.getElementById('profile-status-msg').style.display = 'none';
+            document.getElementById('license-status-msg').style.display = 'none';
+            renderProfileLicenseInfo(currentUserData);
+            updateSaveButtonState();
             document.getElementById('profile-modal').style.display = 'flex';
+        }
+
+        function applyLicenseLockState(userData) {
+            const sidebarCourse = document.querySelector('.course-selection-container');
+            const sidebarSubjects = document.querySelector('.subjects-selection-container');
+            const sidebarSyllabus = document.getElementById('syllabus-filters');
+            const sidebarLauncher = document.getElementById('sidebar-app-launcher');
+            const chatMessages = document.getElementById('chat-messages');
+            const lockOverlay = document.getElementById('license-lock-overlay');
+            const lockTitle = document.getElementById('license-lock-title');
+            const lockDesc = document.getElementById('license-lock-desc');
+
+            const hasValid = Boolean(userData.licencia_activa);
+            const lockTargets = [sidebarCourse, sidebarSubjects, sidebarSyllabus, sidebarLauncher];
+
+            lockTargets.forEach(el => {
+                if (!el) return;
+                if (hasValid) {
+                    el.classList.remove('license-locked-area');
+                } else {
+                    el.classList.add('license-locked-area');
+                }
+            });
+
+            if (hasValid) {
+                if (lockOverlay) lockOverlay.style.display = 'none';
+                if (chatMessages) chatMessages.style.display = '';
+            } else {
+                if (chatMessages) chatMessages.style.display = 'none';
+                if (lockOverlay) {
+                    const status = userData.licencia_estado || 'sin_licencia';
+                    let title = 'Licencia requerida';
+                    let desc = 'Accede a perfil, pon tu nombre y añade una licencia.';
+                    if (status === 'revocada') {
+                        title = '⛔ Licencia revocada';
+                        desc = 'Tu licencia ha sido revocada por el administrador. Accede a perfil, pon tu nombre y añade una nueva licencia.';
+                    } else if (status === 'caducada') {
+                        title = '⌛ Licencia caducada';
+                        desc = 'Tu licencia ha caducado. Accede a perfil, pon tu nombre y añade una nueva licencia.';
+                    }
+                    if (lockTitle) lockTitle.textContent = title;
+                    if (lockDesc) lockDesc.textContent = desc;
+                    lockOverlay.style.display = 'block';
+                    requestAnimationFrame(positionProfileArrow);
+                }
+            }
+        }
+
+        function positionProfileArrow() {
+            const lockOverlay = document.getElementById('license-lock-overlay');
+            const banner = document.getElementById('license-lock-banner');
+            const profilePill = document.querySelector('.header-profile');
+            const pathEl = document.getElementById('profile-pointer-path');
+            if (!lockOverlay || !banner || !profilePill || !pathEl || lockOverlay.style.display === 'none') return;
+
+            const ov = lockOverlay.getBoundingClientRect();
+            const b = banner.getBoundingClientRect();
+            const p = profilePill.getBoundingClientRect();
+
+            const x1 = b.right - ov.left;
+            const y1 = b.top + b.height * 0.5 - ov.top;
+            const x2 = p.left + p.width * 0.5 - ov.left;
+            const y2 = 12;
+
+            pathEl.setAttribute('d', `M ${x1} ${y1} Q ${x2} ${y1}, ${x2} ${y2}`);
+        }
+
+        window.addEventListener('resize', positionProfileArrow);
+
+        function renderProfileLicenseInfo(userData) {
+            const badge = document.getElementById('profile-license-badge');
+            const input = document.getElementById('profile-license-input');
+            if (!badge) return;
+
+            const status = userData.licencia_estado || 'sin_licencia';
+            const expStr = userData.licencia_fecha_caducidad
+                ? new Date(userData.licencia_fecha_caducidad).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' })
+                : '';
+
+            if (status === 'admin') {
+                badge.style.color = '#15803d';
+                badge.textContent = 'Estado: Acceso de Administrador (sin licencia requerida)';
+            } else if (status === 'activa') {
+                badge.style.color = '#15803d';
+                badge.textContent = `Estado: Licencia activa (caduca el ${expStr})`;
+                if (input && userData.licencia_codigo) input.value = userData.licencia_codigo;
+            } else if (status === 'revocada') {
+                badge.style.color = '#dc2626';
+                badge.textContent = 'Estado: ⛔ Licencia revocada por el administrador';
+            } else if (status === 'caducada') {
+                badge.style.color = '#b45309';
+                badge.textContent = `Estado: ⌛ Licencia caducada (${expStr})`;
+            } else {
+                badge.style.color = '#b45309';
+                badge.textContent = 'Estado: Sin licencia activa';
+            }
+            updateActivateButtonState();
+        }
+
+        function updateActivateButtonState() {
+            const input = document.getElementById('profile-license-input');
+            const btn = document.getElementById('btn-activate-license');
+            if (!input || !btn) return;
+
+            const typed = (input.value || '').trim().toUpperCase().replace(/[-\s]/g, '');
+            const activeCode = (currentUserData.licencia_codigo || '').trim().toUpperCase();
+            const isAlreadyActiveSameCode = currentUserData.licencia_estado === 'activa' && (!typed || typed === activeCode);
+
+            btn.disabled = isAlreadyActiveSameCode;
+            if (btn.disabled) {
+                btn.style.background = '#cbd5e1';
+                btn.style.color = '#64748b';
+                btn.style.cursor = 'not-allowed';
+            } else {
+                btn.style.background = '#2563eb';
+                btn.style.color = '#ffffff';
+                btn.style.cursor = 'pointer';
+            }
+        }
+
+        async function activateUserLicense() {
+            const input = document.getElementById('profile-license-input');
+            const statusMsg = document.getElementById('license-status-msg');
+            const btn = document.getElementById('btn-activate-license');
+            const codigo = (input.value || '').trim().toUpperCase();
+
+            if (!codigo) {
+                statusMsg.style.display = 'block';
+                statusMsg.style.color = '#dc2626';
+                statusMsg.textContent = 'Introduce un código de licencia.';
+                return;
+            }
+
+            btn.disabled = true;
+            statusMsg.style.display = 'block';
+            statusMsg.style.color = '#3b82f6';
+            statusMsg.textContent = 'Validando licencia...';
+
+            try {
+                const resp = await fetch('/auth/activate-license', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + getCookie('access_token')
+                    },
+                    body: JSON.stringify({ codigo })
+                });
+                const res = await resp.json();
+                if (resp.ok && res.ok && res.license) {
+                    currentUserData = { ...currentUserData, ...res.license };
+                    renderProfileLicenseInfo(currentUserData);
+                    applyLicenseLockState(currentUserData);
+                    statusMsg.style.color = '#16a34a';
+                    statusMsg.textContent = '✓ ¡Licencia activada! Acceso habilitado durante 365 días.';
+                } else {
+                    statusMsg.style.color = '#dc2626';
+                    statusMsg.textContent = res.error || 'No se pudo activar la licencia.';
+                }
+            } catch (e) {
+                statusMsg.style.color = '#dc2626';
+                statusMsg.textContent = 'Error de conexión al activar la licencia.';
+            } finally {
+                updateActivateButtonState();
+            }
         }
 
         function closeProfileModal() {
             document.getElementById('profile-modal').style.display = 'none';
         }
 
-        function selectProfileGrade(grade) {
-            document.getElementById('profile-grade-input').value = grade;
-            document.querySelectorAll('.profile-course-btn').forEach(btn => {
-                if (parseInt(btn.getAttribute('data-grade')) === parseInt(grade)) {
-                    btn.classList.add('active');
-                } else {
-                    btn.classList.remove('active');
-                }
-            });
-        }
-
         async function saveProfile(event) {
             event.preventDefault();
             const name = document.getElementById('profile-name-input').value.trim();
-            const grade = parseInt(document.getElementById('profile-grade-input').value) || 1;
+            const grade = parseInt(currentUserData.grade) || 1;
             const statusMsg = document.getElementById('profile-status-msg');
             const saveBtn = document.getElementById('btn-save-profile');
 
@@ -295,7 +540,7 @@
                 statusMsg.style.color = '#dc2626';
                 statusMsg.textContent = 'Error de conexión';
             } finally {
-                saveBtn.disabled = false;
+                updateSaveButtonState();
             }
         }
     </script>

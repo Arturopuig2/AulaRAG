@@ -8,18 +8,25 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Stre
 from fastapi.security import OAuth2PasswordRequestForm
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.middleware.sessions import SessionMiddleware
+from authlib.integrations.starlette_client import OAuth
 from sqlalchemy import func
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from datetime import datetime, timedelta, timezone
 from typing import Optional, List
 
 from .rag_engine import get_gemini_response, get_gemini_response_stream, upload_new_file_to_gemini
 from . import models
 from .auth import (
+    SECRET_KEY,
+    ALGORITHM,
     get_current_user,
     get_password_hash,
     verify_password,
     create_access_token,
+    get_user_license_info,
+    calcular_nueva_caducidad,
+    require_active_license,
     ACCESS_TOKEN_EXPIRE_DAYS,
 )
 from .database import engine, get_db, run_migrations
@@ -32,6 +39,20 @@ models.Base.metadata.create_all(bind=engine)
 run_migrations()
 
 app = FastAPI(title="Aula RAG AI Assistant")
+app.add_middleware(SessionMiddleware, secret_key=SECRET_KEY)
+
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
+
+oauth = OAuth()
+if GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET:
+    oauth.register(
+        name="google",
+        client_id=GOOGLE_CLIENT_ID,
+        client_secret=GOOGLE_CLIENT_SECRET,
+        server_metadata_url="https://accounts.google.com/.well-known/openid-configuration",
+        client_kwargs={"scope": "openid email profile"},
+    )
 
 # Admin status update for explanations
 @app.post("/admin-status-update")
@@ -88,6 +109,14 @@ async def login_page(request: Request):
 async def register_page(request: Request):
     return templates.TemplateResponse("register.html", {"request": request})
 
+@app.get("/privacidad", response_class=HTMLResponse)
+async def privacy_page(request: Request):
+    return templates.TemplateResponse("privacidad.html", {"request": request})
+
+@app.get("/terminos", response_class=HTMLResponse)
+async def terms_page(request: Request):
+    return templates.TemplateResponse("terminos.html", {"request": request})
+
 
 # ── Auth API ──────────────────────────────────────────────────────────────────
 
@@ -100,8 +129,14 @@ async def register(
     name = data.get("name", "").strip()
     email = data.get("email", "").strip().lower()
     password = data.get("password", "")
+    accept_terms = bool(data.get("accept_terms", False))
 
     # Validate
+    if not accept_terms:
+        raise HTTPException(
+            status_code=400,
+            detail="Debes aceptar la Política de Privacidad, las Condiciones de Uso y confirmar la autorización de padre/madre/tutor legal",
+        )
     if not name:
         raise HTTPException(status_code=400, detail="El nombre es obligatorio")
     email_regex = r'^[^\s@]+@[^\s@]+\.[^\s@]+$'
@@ -132,7 +167,7 @@ async def login(
 ):
     email = form_data.username.strip().lower()
     user = db.query(models.User).filter(models.User.email == email).first()
-    if not user or not verify_password(form_data.password, user.hashed_password):
+    if not user or not user.hashed_password or not verify_password(form_data.password, user.hashed_password):
         raise HTTPException(status_code=401, detail="Correo o contraseña incorrectos")
 
     token = create_access_token(
@@ -149,16 +184,223 @@ async def logout():
     return response
 
 
+@app.get("/auth/google")
+async def login_google(request: Request):
+    if not (GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET):
+        return RedirectResponse(url="/login?google_error=not_configured", status_code=302)
+    redirect_uri = str(request.url_for("auth_google_callback"))
+    if "127.0.0.1" not in str(request.url) and "localhost" not in str(request.url):
+        redirect_uri = redirect_uri.replace("http://", "https://")
+    return await oauth.google.authorize_redirect(request, redirect_uri)
+
+
+@app.get("/auth/google/callback", name="auth_google_callback")
+async def auth_google_callback(request: Request, db: Session = Depends(get_db)):
+    if not (GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET):
+        return RedirectResponse(url="/login?google_error=not_configured", status_code=302)
+
+    try:
+        token_data = await oauth.google.authorize_access_token(request)
+        user_info = token_data.get("userinfo")
+        if not user_info:
+            user_info = await oauth.google.userinfo(token=token_data)
+    except Exception as e:
+        print(f"[GOOGLE_AUTH_ERROR] {e}")
+        return RedirectResponse(url="/login?google_error=oauth_failed", status_code=302)
+
+    email = (user_info.get("email") or "").strip().lower()
+    google_id = user_info.get("sub")
+    name = (user_info.get("name") or "").strip() or email.split("@")[0]
+
+    if not email:
+        return RedirectResponse(url="/login?google_error=no_email", status_code=302)
+
+    user = db.query(models.User).filter(
+        (models.User.google_id == google_id) | (models.User.email == email)
+    ).first()
+    if not user:
+        user = models.User(
+            email=email,
+            name=name,
+            google_id=google_id,
+            hashed_password=None,
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+    elif not user.google_id and google_id:
+        user.google_id = google_id
+        db.commit()
+        db.refresh(user)
+
+    access_token = create_access_token(
+        data={"sub": user.email},
+        expires_delta=timedelta(days=ACCESS_TOKEN_EXPIRE_DAYS),
+    )
+    response = RedirectResponse(url="/", status_code=302)
+    response.set_cookie(
+        key="access_token",
+        value=access_token,
+        max_age=60 * 60 * 24 * ACCESS_TOKEN_EXPIRE_DAYS,
+        path="/",
+        samesite="lax",
+    )
+    return response
+
+
+@app.post("/auth/forgot-password")
+async def forgot_password(request: Request, db: Session = Depends(get_db)):
+    import smtplib
+    from email.mime.multipart import MIMEMultipart
+    from email.mime.text import MIMEText
+
+    data = await request.json()
+    email_clean = (data.get("email") or "").strip().lower()
+    user = db.query(models.User).filter(models.User.email == email_clean).first()
+    if not user:
+        return {
+            "message": "Si el correo electrónico está registrado, recibirás un enlace para restablecer tu contraseña."
+        }
+
+    reset_token = create_access_token(
+        {"sub": str(user.id), "type": "reset"},
+        expires_delta=timedelta(minutes=15),
+    )
+    base_url = str(request.base_url).rstrip("/")
+    if "127.0.0.1" not in base_url and "localhost" not in base_url:
+        base_url = base_url.replace("http://", "https://")
+    reset_link = f"{base_url}/login?reset_token={reset_token}"
+
+    smtp_host = os.getenv("SMTP_HOST")
+    smtp_port = int(os.getenv("SMTP_PORT", "587"))
+    smtp_user = os.getenv("SMTP_USER")
+    smtp_pass = os.getenv("SMTP_PASSWORD")
+
+    if not all([smtp_host, smtp_user, smtp_pass]):
+        print("==================================================")
+        print(f"PASSWORD RESET LINK FOR {user.email}:")
+        print(reset_link)
+        print("==================================================")
+        return {
+            "message": "Si el correo electrónico está registrado, recibirás un enlace para restablecer tu contraseña."
+        }
+
+    try:
+        msg = MIMEMultipart()
+        msg["From"] = smtp_user
+        msg["To"] = user.email
+        msg["Subject"] = "Recuperar contraseña - AulaRAG"
+        body = (
+            f"Hola {user.name},\n\n"
+            f"Aquí tienes tu enlace para restablecer tu contraseña en AulaRAG:\n\n"
+            f"{reset_link}\n\n"
+            "Este enlace caducará en 15 minutos."
+        )
+        msg.attach(MIMEText(body, "plain"))
+
+        server = smtplib.SMTP(smtp_host, smtp_port)
+        server.starttls()
+        server.login(smtp_user, smtp_pass)
+        server.send_message(msg)
+        server.quit()
+        return {"message": "Te hemos enviado un enlace para restablecer tu contraseña a tu correo electrónico."}
+    except Exception as exc:
+        print(f"Error sending password reset email: {exc}")
+        raise HTTPException(status_code=500, detail="Error al enviar el correo de recuperación.")
+
+
+@app.post("/auth/reset-password")
+async def reset_password(request: Request, db: Session = Depends(get_db)):
+    from jose import JWTError, jwt
+
+    data = await request.json()
+    token = (data.get("token") or "").strip()
+    new_password = data.get("new_password") or ""
+
+    if len(new_password) < 8 or not re.search(r'[A-Za-z]', new_password) or not re.search(r'\d', new_password):
+        raise HTTPException(
+            status_code=400,
+            detail="La contraseña debe tener al menos 8 caracteres, una letra y un número",
+        )
+
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        if payload.get("type") != "reset":
+            raise HTTPException(status_code=400, detail="Token de recuperación inválido.")
+        user_id = int(payload.get("sub"))
+    except (JWTError, TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="El enlace de recuperación es inválido o ha caducado.")
+
+    user = db.query(models.User).filter(models.User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="Usuario no encontrado.")
+
+    user.hashed_password = get_password_hash(new_password)
+    db.commit()
+    return {"message": "Contraseña restablecida correctamente. Ya puedes iniciar sesión."}
+
+
 @app.get("/auth/me")
-async def me(current_user: models.User = Depends(get_current_user)):
+async def me(current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
     user_grade = getattr(current_user, "grade", 1) or 1
+    license_info = get_user_license_info(current_user, db)
     return {
         "id": current_user.id,
         "email": current_user.email,
         "name": current_user.name,
         "grade": user_grade,
-        "is_admin": current_user.is_admin
+        "is_admin": current_user.is_admin,
+        **license_info,
     }
+
+
+@app.post("/auth/activate-license")
+async def activate_license(request: Request, db: Session = Depends(get_db)):
+    try:
+        current_user = await get_current_user(request, db)
+    except HTTPException:
+        return JSONResponse({"error": "not_authenticated"}, status_code=401)
+
+    data = await request.json()
+    raw_code = (data.get("codigo") or data.get("code") or "").strip().upper().replace("-", "").replace(" ", "")
+    if not raw_code:
+        return JSONResponse({"error": "Introduce un código de licencia válido."}, status_code=400)
+
+    lic = (
+        db.query(models.License)
+        .options(joinedload(models.License.activaciones))
+        .filter(models.License.codigo == raw_code)
+        .first()
+    )
+    if not lic:
+        return JSONResponse({"error": "El código de licencia no existe."}, status_code=404)
+
+    if lic.estado == "revocada":
+        return JSONResponse({"error": "Esta licencia ha sido revocada por el administrador."}, status_code=400)
+
+    if lic.tipo == "individual":
+        if lic.activaciones:
+            return JSONResponse({"error": "Esta licencia ya ha sido activada."}, status_code=400)
+    else:
+        ya_usada_por_mi = any(act.user_id == current_user.id for act in lic.activaciones)
+        if ya_usada_por_mi:
+            return JSONResponse({"error": "Ya has activado este código reutilizable anteriormente."}, status_code=400)
+
+    ahora = datetime.utcnow()
+    nueva_caducidad = calcular_nueva_caducidad(db, current_user, ahora)
+
+    activacion = models.LicenseActivation(
+        licencia_id=lic.id,
+        user_id=current_user.id,
+        user_email=current_user.email,
+        estado="activa",
+        fecha_inicio=ahora,
+        fecha_caducidad=nueva_caducidad,
+    )
+    db.add(activacion)
+    db.commit()
+
+    return {"ok": True, "license": get_user_license_info(current_user, db)}
 
 
 @app.post("/auth/profile")
@@ -185,6 +427,7 @@ async def update_profile(
     db.commit()
     db.refresh(current_user)
 
+    license_info = get_user_license_info(current_user, db)
     return {
         "ok": True,
         "user": {
@@ -192,7 +435,8 @@ async def update_profile(
             "email": current_user.email,
             "name": current_user.name,
             "grade": current_user.grade,
-            "is_admin": current_user.is_admin
+            "is_admin": current_user.is_admin,
+            **license_info,
         }
     }
 
@@ -262,6 +506,8 @@ async def chat_endpoint(
     except HTTPException:
         return JSONResponse({"error": "not_authenticated"}, status_code=401)
 
+    require_active_license(current_user, db)
+
     # Update last_seen_at
     current_user.last_seen_at = datetime.now(timezone.utc)
     db.commit()
@@ -328,6 +574,8 @@ async def chat_stream_endpoint(
     except HTTPException:
         return JSONResponse({"error": "not_authenticated"}, status_code=401)
 
+    require_active_license(current_user, db)
+
     current_user.last_seen_at = datetime.now(timezone.utc)
     db.commit()
 
@@ -390,9 +638,11 @@ async def get_explanation(
 ):
     """Returns the verified explanation for the given filters."""
     try:
-        await get_current_user(request, db)
+        current_user = await get_current_user(request, db)
     except HTTPException:
         return JSONResponse({"error": "not_authenticated"}, status_code=401)
+
+    require_active_license(current_user, db)
 
     from app.rag_engine import get_db_explanation_obj
     exp = get_db_explanation_obj(subject=subject, grade=grade, bloque=bloque, contenido=contenido)
@@ -412,6 +662,7 @@ async def get_explanation(
         "show_theory": True if getattr(exp, "show_theory", True) is None else getattr(exp, "show_theory", True),
         "show_easier": True if getattr(exp, "show_easier", True) is None else getattr(exp, "show_easier", True),
         "show_examples": True if getattr(exp, "show_examples", True) is None else getattr(exp, "show_examples", True),
+        "is_verified": bool(getattr(exp, "is_verified", False)),
     }
 
 
@@ -426,6 +677,8 @@ async def get_user_mastery(
         current_user = await get_current_user(request, db)
     except HTTPException:
         return JSONResponse({"error": "not_authenticated"}, status_code=401)
+
+    require_active_license(current_user, db)
 
     q = db.query(models.UserProgress).filter(models.UserProgress.user_id == current_user.id)
     if subject:

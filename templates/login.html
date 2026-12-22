@@ -45,6 +45,31 @@
 
         .auth-field {
             margin-bottom: 1rem;
+            position: relative;
+        }
+
+        .auth-field input.has-toggle {
+            padding-right: 2.8rem;
+        }
+
+        .toggle-password-btn {
+            position: absolute;
+            right: 14px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            cursor: pointer;
+            color: #94a3b8;
+            padding: 4px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            transition: color 0.15s;
+        }
+
+        .toggle-password-btn:hover {
+            color: #475569;
         }
 
         .auth-field input {
@@ -108,6 +133,91 @@
             margin-bottom: 1rem;
             display: none;
         }
+
+        .auth-success {
+            background: #f0fdf4;
+            color: #166534;
+            border: 1px solid #bbf7d0;
+            border-radius: 12px;
+            padding: 0.65rem 1rem;
+            font-size: 0.88rem;
+            margin-bottom: 1rem;
+            display: none;
+        }
+
+        .auth-subtitle {
+            text-align: center;
+            color: #64748b;
+            font-size: 0.88rem;
+            margin: -0.9rem 0 1.2rem;
+            display: none;
+        }
+
+        .forgot-link-row {
+            text-align: center;
+            margin: 0.65rem 0 0;
+        }
+
+        .forgot-link-btn {
+            background: none;
+            border: none;
+            color: #667eea;
+            font-family: 'Nunito', sans-serif;
+            font-size: 0.84rem;
+            font-weight: 700;
+            cursor: pointer;
+            padding: 0;
+        }
+
+        .forgot-link-btn:hover {
+            text-decoration: underline;
+        }
+
+        .auth-divider {
+            display: flex;
+            align-items: center;
+            text-align: center;
+            margin: 1.1rem 0;
+            color: #94a3b8;
+            font-size: 0.82rem;
+            font-weight: 700;
+        }
+
+        .auth-divider::before,
+        .auth-divider::after {
+            content: '';
+            flex: 1;
+            border-bottom: 1.5px solid #e2e8f0;
+        }
+
+        .auth-divider span {
+            padding: 0 0.75rem;
+        }
+
+        .google-btn {
+            width: 100%;
+            padding: 0.72rem 1rem;
+            background: #ffffff;
+            color: #1e293b;
+            border: 2px solid #e2e8f0;
+            border-radius: 50px;
+            font-family: 'Nunito', sans-serif;
+            font-size: 0.95rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.6rem;
+            text-decoration: none;
+            box-sizing: border-box;
+            transition: background 0.15s, border-color 0.15s;
+        }
+
+        .google-btn:hover {
+            background: #f8fafc;
+            border-color: #cbd5e1;
+        }
     </style>
 </head>
 
@@ -116,26 +226,163 @@
         <div class="auth-logo">
             <img src="/static/img/logo_aula.png" alt="Aula Logo">
         </div>
-        <h2>Iniciar Sesión</h2>
+        <h2 id="auth-title">Iniciar Sesión</h2>
+        <p class="auth-subtitle" id="auth-subtitle"></p>
         <div class="auth-error" id="error-msg"></div>
+        <div class="auth-success" id="success-msg"></div>
         <form id="login-form">
-            <div class="auth-field">
+            <div class="auth-field" id="field-email">
                 <input type="email" id="email" required placeholder="Correo electrónico" autocomplete="email">
             </div>
-            <div class="auth-field">
-                <input type="password" id="password" required placeholder="Contraseña" autocomplete="current-password">
+            <div class="auth-field" id="field-password">
+                <input type="password" id="password" class="has-toggle" required placeholder="Contraseña" autocomplete="current-password">
+                <button type="button" class="toggle-password-btn" onclick="togglePasswordVisibility('password', this)" aria-label="Mostrar u ocultar contraseña" title="Mostrar/ocultar contraseña">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
             </div>
-            <button type="submit" class="auth-btn">Entrar</button>
+            <div class="auth-field" id="field-confirm-password" style="display: none;">
+                <input type="password" id="confirm-password" class="has-toggle" placeholder="Repetir nueva contraseña" autocomplete="new-password">
+                <button type="button" class="toggle-password-btn" onclick="togglePasswordVisibility('confirm-password', this)" aria-label="Mostrar u ocultar contraseña" title="Mostrar/ocultar contraseña">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+            </div>
+            <button type="submit" class="auth-btn" id="submit-btn">Entrar</button>
         </form>
-        <div class="auth-footer">
+        <div id="google-login-section">
+            <div class="auth-divider"><span>o</span></div>
+            <a href="/auth/google" class="google-btn">
+                <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+                    <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+                    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
+                    <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+                    <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+                </svg>
+                Entrar con Google
+            </a>
+        </div>
+        <div class="auth-footer" id="auth-footer-login">
             ¿No tienes cuenta? <a href="/register">Regístrate</a>
+        </div>
+        <div class="forgot-link-row" id="forgot-link-row">
+            <button type="button" class="forgot-link-btn" onclick="switchAuthMode('forgot')">¿Has olvidado tu contraseña?</button>
+        </div>
+        <div class="auth-footer" id="auth-footer-back" style="display: none;">
+            <a href="#" onclick="event.preventDefault(); switchAuthMode('login')">← Volver a Iniciar Sesión</a>
+        </div>
+        <div class="auth-footer" style="margin-top: 0.9rem; font-size: 0.78rem; color: #94a3b8;">
+            <a href="/privacidad" style="color: #94a3b8; font-weight: 600;">Política de Privacidad</a> ·
+            <a href="/terminos" style="color: #94a3b8; font-weight: 600;">Condiciones de Uso</a>
         </div>
     </div>
 
     <script>
+        function togglePasswordVisibility(inputId, btn) {
+            const input = document.getElementById(inputId);
+            if (!input) return;
+            const show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            btn.innerHTML = show
+                ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>'
+                : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+        }
+
+        let authMode = 'login';
+        let resetToken = '';
+
+        function switchAuthMode(nextMode) {
+            authMode = nextMode;
+            const titleEl = document.getElementById('auth-title');
+            const subEl = document.getElementById('auth-subtitle');
+            const fieldEmail = document.getElementById('field-email');
+            const fieldPass = document.getElementById('field-password');
+            const fieldConfirm = document.getElementById('field-confirm-password');
+            const emailInput = document.getElementById('email');
+            const passInput = document.getElementById('password');
+            const confirmInput = document.getElementById('confirm-password');
+            const forgotRow = document.getElementById('forgot-link-row');
+            const submitBtn = document.getElementById('submit-btn');
+            const googleSec = document.getElementById('google-login-section');
+            const footerLogin = document.getElementById('auth-footer-login');
+            const footerBack = document.getElementById('auth-footer-back');
+
+            document.getElementById('error-msg').style.display = 'none';
+            document.getElementById('success-msg').style.display = 'none';
+
+            if (nextMode === 'forgot') {
+                titleEl.textContent = 'Recuperar contraseña';
+                subEl.textContent = 'Introduce tu correo electrónico y te enviaremos un enlace para restablecerla.';
+                subEl.style.display = 'block';
+                fieldEmail.style.display = 'block';
+                emailInput.required = true;
+                fieldPass.style.display = 'none';
+                passInput.required = false;
+                fieldConfirm.style.display = 'none';
+                confirmInput.required = false;
+                forgotRow.style.display = 'none';
+                submitBtn.textContent = 'Enviar enlace';
+                googleSec.style.display = 'none';
+                footerLogin.style.display = 'none';
+                footerBack.style.display = 'block';
+            } else if (nextMode === 'reset') {
+                titleEl.textContent = 'Nueva contraseña';
+                subEl.textContent = 'Mínimo 8 caracteres, una letra y un número.';
+                subEl.style.display = 'block';
+                fieldEmail.style.display = 'none';
+                emailInput.required = false;
+                fieldPass.style.display = 'block';
+                passInput.required = true;
+                passInput.placeholder = 'Nueva contraseña';
+                passInput.autocomplete = 'new-password';
+                passInput.value = '';
+                fieldConfirm.style.display = 'block';
+                confirmInput.required = true;
+                confirmInput.value = '';
+                forgotRow.style.display = 'none';
+                submitBtn.textContent = 'Restablecer contraseña';
+                googleSec.style.display = 'none';
+                footerLogin.style.display = 'none';
+                footerBack.style.display = 'block';
+            } else {
+                titleEl.textContent = 'Iniciar Sesión';
+                subEl.style.display = 'none';
+                fieldEmail.style.display = 'block';
+                emailInput.required = true;
+                fieldPass.style.display = 'block';
+                passInput.required = true;
+                passInput.placeholder = 'Contraseña';
+                passInput.autocomplete = 'current-password';
+                fieldConfirm.style.display = 'none';
+                confirmInput.required = false;
+                forgotRow.style.display = 'block';
+                submitBtn.textContent = 'Entrar';
+                googleSec.style.display = 'block';
+                footerLogin.style.display = 'block';
+                footerBack.style.display = 'none';
+            }
+        }
+
+        // Show Google OAuth errors or reset_token mode if present in URL
+        const urlParams = new URLSearchParams(window.location.search);
+        const rToken = urlParams.get('reset_token');
+        if (rToken) {
+            resetToken = rToken;
+            switchAuthMode('reset');
+        }
+        const googleErr = urlParams.get('google_error');
+        if (googleErr) {
+            const errorEl = document.getElementById('error-msg');
+            const errMessages = {
+                not_configured: 'El inicio de sesión con Google aún no está configurado (faltan GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET).',
+                oauth_failed: 'No se pudo completar el inicio de sesión con Google. Inténtalo de nuevo.',
+                no_email: 'Google no devolvió un correo electrónico válido.'
+            };
+            errorEl.textContent = errMessages[googleErr] || 'Error al iniciar sesión con Google.';
+            errorEl.style.display = 'block';
+        }
+
         // If already logged in, redirect to app. 
         // We verify first to avoid redirect loops if the token is stale.
-        if (document.cookie.includes('access_token')) {
+        if (!rToken && document.cookie.includes('access_token')) {
             fetch('/auth/me')
                 .then(r => {
                     if (r.ok) window.location.href = '/';
@@ -147,14 +394,52 @@
             e.preventDefault();
             const email = document.getElementById('email').value.trim();
             const password = document.getElementById('password').value;
+            const confirmPassword = document.getElementById('confirm-password').value;
             const errorEl = document.getElementById('error-msg');
+            const successEl = document.getElementById('success-msg');
             errorEl.style.display = 'none';
-
-            const formData = new FormData();
-            formData.append('username', email);
-            formData.append('password', password);
+            successEl.style.display = 'none';
 
             try {
+                if (authMode === 'forgot') {
+                    const res = await fetch('/auth/forgot-password', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ email })
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.detail || 'Error al solicitar recuperación');
+                    successEl.textContent = data.message;
+                    successEl.style.display = 'block';
+                    return;
+                }
+
+                if (authMode === 'reset') {
+                    const passwordRegex = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/;
+                    if (!passwordRegex.test(password)) {
+                        throw new Error('La contraseña debe tener al menos 8 caracteres, una letra y un número.');
+                    }
+                    if (password !== confirmPassword) {
+                        throw new Error('Las contraseñas no coinciden.');
+                    }
+                    const res = await fetch('/auth/reset-password', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ token: resetToken, new_password: password })
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.detail || 'Error al restablecer la contraseña');
+                    switchAuthMode('login');
+                    successEl.textContent = data.message;
+                    successEl.style.display = 'block';
+                    window.history.replaceState({}, document.title, '/login');
+                    return;
+                }
+
+                const formData = new FormData();
+                formData.append('username', email);
+                formData.append('password', password);
+
                 const res = await fetch('/auth/token', { method: 'POST', body: formData });
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.detail || 'Error de inicio de sesión');

@@ -40,11 +40,12 @@ share/python-wheels/
 Icon
 ._*
 
-# Logs
+# Logs y archivos temporales
 *.log
 server.log
 rag_error.log
 rag_payload.txt
+scratch/
 
 # IDEs
 .vscode/

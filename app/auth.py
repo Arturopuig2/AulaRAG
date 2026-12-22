@@ -70,3 +70,87 @@ async def get_current_user_optional(request: Request, db: Session = Depends(get_
         return await get_current_user(request, db)
     except HTTPException:
         return None
+
+
+def get_user_license_info(user: models.User, db: Session) -> dict:
+    """Calcula el estado de licencia vigente para un usuario (modelo AulaCorrector)."""
+    if user.is_admin:
+        return {
+            "licencia_activa": True,
+            "licencia_estado": "admin",
+            "licencia_codigo": None,
+            "licencia_fecha_inicio": None,
+            "licencia_fecha_caducidad": None,
+        }
+
+    ahora = datetime.utcnow()
+    activaciones = (
+        db.query(models.LicenseActivation)
+        .join(models.License, models.LicenseActivation.licencia_id == models.License.id)
+        .filter(models.LicenseActivation.user_id == user.id)
+        .order_by(models.LicenseActivation.fecha_caducidad.desc())
+        .all()
+    )
+
+    if not activaciones:
+        return {
+            "licencia_activa": False,
+            "licencia_estado": "sin_licencia",
+            "licencia_codigo": None,
+            "licencia_fecha_inicio": None,
+            "licencia_fecha_caducidad": None,
+        }
+
+    vigentes = [
+        act
+        for act in activaciones
+        if act.estado == "activa"
+        and act.licencia
+        and act.licencia.estado == "activa"
+        and act.fecha_caducidad > ahora
+    ]
+    if vigentes:
+        principal = vigentes[0]
+        fecha_inicio_min = min(a.fecha_inicio for a in vigentes)
+        return {
+            "licencia_activa": True,
+            "licencia_estado": "activa",
+            "licencia_codigo": principal.licencia.codigo,
+            "licencia_fecha_inicio": fecha_inicio_min.isoformat() if fecha_inicio_min else None,
+            "licencia_fecha_caducidad": principal.fecha_caducidad.isoformat() if principal.fecha_caducidad else None,
+        }
+
+    reciente = activaciones[0]
+    estado = "revocada"
+    if reciente.estado == "activa" and reciente.licencia and reciente.licencia.estado == "activa":
+        estado = "caducada"
+
+    return {
+        "licencia_activa": False,
+        "licencia_estado": estado,
+        "licencia_codigo": reciente.licencia.codigo if reciente.licencia else None,
+        "licencia_fecha_inicio": reciente.fecha_inicio.isoformat() if reciente.fecha_inicio else None,
+        "licencia_fecha_caducidad": reciente.fecha_caducidad.isoformat() if reciente.fecha_caducidad else None,
+    }
+
+
+def calcular_nueva_caducidad(db: Session, user: models.User, ahora: datetime) -> datetime:
+    """Calcula la nueva fecha de caducidad sumando 365 días a la validez vigente o desde hoy."""
+    estado = get_user_license_info(user, db)
+    cad_str = estado.get("licencia_fecha_caducidad")
+    if estado.get("licencia_activa") and cad_str:
+        cad_actual = datetime.fromisoformat(cad_str)
+        if cad_actual > ahora:
+            return cad_actual + timedelta(days=365)
+    return ahora + timedelta(days=365)
+
+
+def require_active_license(user: models.User, db: Session) -> dict:
+    """Raises 403 if the non-admin user does not have an active, non-expired license."""
+    info = get_user_license_info(user, db)
+    if not info["licencia_activa"]:
+        raise HTTPException(
+            status_code=403,
+            detail=f"license_{info['licencia_estado']}",
+        )
+    return info

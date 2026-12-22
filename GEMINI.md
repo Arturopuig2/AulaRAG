@@ -39,4 +39,18 @@
 - Toda explicación teórica, ejemplo o contenido de Lengua Inglesa debe seguir de forma rigurosa las directrices pedagógicas y gramaticales de este manual de nivel elemental (morfología de sustantivos, pronombres, determinantes y cuantificadores, adjetivos y comparativos/superlativos, adverbios, orden oracional, tiempos verbales Present Simple/Continuous, Past Simple/Continuous, Present Perfect, verbos modales, preposiciones y voz pasiva elemental).
 - Metodología bilingüe obligatoria: explicaciones en castellano para facilitar la comprensión en Primaria, con términos, patrones y oraciones en inglés en negrita o cursiva, siempre seguidos de su traducción o apoyo en español entre paréntesis.
 
+## 7. Agente Especialista en Matemáticas y Manual "Ayuda a tus hijos con las matemáticas"
+- **Documento oficial de referencia:** *Ayuda a tus hijos con las matemáticas* (Carol Vorderman / DK, 256 páginas).
+- **Archivos de referencia:** `data/source_files/matematicas/ayuda-a-tus-hijos-con-las-matematicas.pdf` y sus 5 bloques RAG:
+  1. `ayuda_matematicas_01_numeros.pdf`
+  2. `ayuda_matematicas_02_geometria.pdf`
+  3. `ayuda_matematicas_03_medida_trigonometria.pdf`
+  4. `ayuda_matematicas_04_algebra.pdf`
+  5. `ayuda_matematicas_05_estadistica_probabilidad.pdf`
+- **Reglas del agente:** `agents/agente_matematicas/reglas.txt` y `agents/agente_matematicas/SKILL.md`.
+- Toda explicación teórica, ejemplo o procedimiento de Matemáticas debe seguir la metodología visual e intuitiva del manual (recta numérica para sumas/restas y negativos; matrices y rejilla para productos; reparto y agrupamiento para división; modelo de barras para fracciones y porcentajes; tabla de valor posicional; escala de probabilidad y regla de Laplace).
+- Prohibición estricta de código LaTeX ($...$, \times, \div, \frac{}{}) en favor de texto plano didáctico y Markdown estándar.
+- Estructura obligatoria única: `### Concepto` y `### Explicación y Reglas`.
+
+
 

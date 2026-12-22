@@ -159,18 +159,86 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
 
-    // Subject theme colors
+    // Subject theme colors matching app icons
     const themes = {
         'matematicas': { title: 'Pizarra', color: 'var(--color-blue)', name: 'Mates' },
-        'lengua': { title: 'Pizarra', color: 'var(--color-green)', name: 'Lengua' },
-        'valenciano': { title: 'Pizarra', color: 'var(--color-orange)', name: 'Valencià' },
-        'ingles': { title: 'Pizarra', color: 'var(--color-yellow)', name: 'Inglés' }
+        'lengua': { title: 'Pizarra', color: 'var(--color-orange)', name: 'Lengua' },
+        'valenciano': { title: 'Pizarra', color: 'var(--color-green)', name: 'Valencià' },
+        'ingles': { title: 'Pizarra', color: 'var(--color-purple)', name: 'Inglés' }
     };
 
     let currentSubject = 'matematicas';
     let currentExerciseIndex = 0;
     let totalExercisesInSeries = 3;
     let userStars = parseInt(localStorage.getItem('aula_stars') || '0');
+
+    // Initialize active subject color on load
+    if (themes[currentSubject]) {
+        document.documentElement.style.setProperty('--active-subject-color', themes[currentSubject].color);
+    }
+
+    // ── Corner Subject App Launcher Configuration ──────────────────────────────
+    const SUBJECT_APPS = {
+        'valenciano': {
+            icon: '/static/img/icono_valencia_2022.webp',
+            url: 'https://valencia.webapp.aulaitbook.com/',
+            name: 'Aula Valencià',
+            alt: 'icono_valencia_2022'
+        },
+        'lengua': {
+            icon: '/static/img/icono_lengua_2022.webp',
+            url: 'https://lengua.webapp.aulaitbook.com/',
+            name: 'Aula Lengua',
+            alt: 'icono_lengua_2022'
+        },
+        'matematicas': {
+            icon: '/static/img/icono_mates_2023.webp',
+            url: 'https://mates.webapp.aulaitbook.com/',
+            name: 'Aula Mates',
+            alt: 'icono_mates_2023'
+        },
+        'ingles': {
+            icon: '/static/img/icono_ingles_2022.webp',
+            url: 'https://english.webapp.aulaitbook.com/',
+            name: 'Aula English',
+            alt: 'icono_ingles_2022'
+        }
+    };
+
+    function updateAppLauncher(subject) {
+        const appData = SUBJECT_APPS[subject];
+        if (!appData) return;
+
+        const launcherLink = document.getElementById('subject-app-link');
+        const launcherIcon = document.getElementById('subject-app-icon');
+        const launcherName = document.getElementById('subject-app-name');
+        const launcherUrl = document.getElementById('subject-app-url');
+        const launcherContainer = document.getElementById('sidebar-app-launcher');
+
+        if (launcherLink) {
+            launcherLink.href = appData.url;
+            launcherLink.setAttribute('aria-label', `Abrir ${appData.name}`);
+            launcherLink.title = `Abrir ${appData.name} (${appData.url})`;
+        }
+        if (launcherIcon) {
+            launcherIcon.src = appData.icon;
+            launcherIcon.alt = appData.alt;
+        }
+        if (launcherName) {
+            launcherName.textContent = appData.name;
+        }
+        if (launcherUrl) {
+            launcherUrl.textContent = "Abrir app ↗";
+        }
+        if (launcherContainer) {
+            launcherContainer.classList.remove('launcher-animate');
+            void launcherContainer.offsetWidth; // Trigger reflow for animation
+            launcherContainer.classList.add('launcher-animate');
+        }
+    }
+
+    // Initialize corner app launcher on load
+    updateAppLauncher(currentSubject);
 
     // ── Difficulty progression rule: basica → normal → avanzada ────
     const DIFFICULTY_ORDER = ['basica', 'normal', 'avanzada'];
@@ -187,6 +255,9 @@ document.addEventListener('DOMContentLoaded', () => {
         btn.addEventListener('click', (e) => {
             const btnTarget = e.currentTarget || btn;
             const nextSubject = btnTarget.dataset.subject;
+            if (nextSubject) {
+                updateAppLauncher(nextSubject);
+            }
             if (!nextSubject || currentSubject === nextSubject) return;
 
             // Preserve currently selected course before changing subject (default to "0" / 1º Primaria)
@@ -220,6 +291,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
                 document.documentElement.style.setProperty('--active-subject-color', themes[currentSubject].color);
             }
+            updateAppLauncher(currentSubject);
 
             // Set current temario data
             if (currentSubject === 'lengua') {
@@ -444,8 +516,101 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    filterContenido.addEventListener('change', (e) => {
+    const verifyToggleBtn = document.getElementById('btn-verify-toggle');
+
+    function updateVerifyToggleButton(expData) {
+        if (!verifyToggleBtn) return;
+        if (!expData || !expData.id) {
+            verifyToggleBtn.disabled = true;
+            verifyToggleBtn.classList.remove('is-verified', 'not-verified');
+            verifyToggleBtn.innerHTML = '⏳ Sin contenido';
+            return;
+        }
+        verifyToggleBtn.disabled = false;
+        if (expData.is_verified) {
+            verifyToggleBtn.classList.add('is-verified');
+            verifyToggleBtn.classList.remove('not-verified');
+            verifyToggleBtn.innerHTML = '✅ Verificado';
+        } else {
+            verifyToggleBtn.classList.add('not-verified');
+            verifyToggleBtn.classList.remove('is-verified');
+            verifyToggleBtn.innerHTML = '⚠️ Sin verificar';
+        }
+    }
+
+    if (verifyToggleBtn) {
+        verifyToggleBtn.addEventListener('click', async () => {
+            const expData = window._currentExpData;
+            if (!expData || !expData.id) return;
+
+            const nextVerified = !Boolean(expData.is_verified);
+            verifyToggleBtn.disabled = true;
+            verifyToggleBtn.innerHTML = '⏳ Guardando...';
+
+            try {
+                const headers = { 'Content-Type': 'application/json' };
+                if (typeof getCookie === 'function' && getCookie('access_token')) {
+                    headers['Authorization'] = 'Bearer ' + getCookie('access_token');
+                }
+                const res = await fetch('/admin/verify-toggle', {
+                    method: 'POST',
+                    headers,
+                    body: JSON.stringify({
+                        id: expData.id,
+                        is_verified: nextVerified,
+                        type: 'explanation'
+                    })
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    expData.is_verified = Boolean(data.verified);
+                    updateVerifyToggleButton(expData);
+                } else {
+                    updateVerifyToggleButton(expData);
+                }
+            } catch (err) {
+                console.error('Error toggling verification:', err);
+                updateVerifyToggleButton(expData);
+            }
+        });
+    }
+
+    filterContenido.addEventListener('change', async (e) => {
         btnEstudiar.disabled = (e.target.value === "");
+        if (e.target.value === "") {
+            window._currentExpData = null;
+            updateVerifyToggleButton(null);
+            return;
+        }
+        if (typeof currentUserData !== 'undefined' && currentUserData.is_admin) {
+            const cursoIdx = filterCurso.value;
+            const bloqueName = filterBloque.value;
+            const contenidoIdx = e.target.value;
+            if (cursoIdx !== "" && bloqueName !== "" && contenidoIdx !== "") {
+                const cursoStr = currentTemarioData[cursoIdx].curso;
+                let bloqueStr = bloqueName.charAt(0).toUpperCase() + bloqueName.slice(1);
+                if (currentSubject === 'valenciano' && bloqueName === 'gramatica') {
+                    bloqueStr = 'Gramàtica';
+                }
+                const contenidoStr = currentTemarioData[cursoIdx].bloques[bloqueName][contenidoIdx];
+                const gradeMatch = cursoStr.match(/\d+/);
+                const grade = gradeMatch ? parseInt(gradeMatch[0]) : 0;
+                try {
+                    const expParams = new URLSearchParams({ subject: currentSubject, grade, bloque: bloqueStr, contenido: contenidoStr });
+                    const expResp = await fetch(`/explanations/get?${expParams}`);
+                    if (expResp.ok) {
+                        const expData = await expResp.json();
+                        window._currentExpData = expData;
+                        updateVerifyToggleButton(expData);
+                    } else {
+                        window._currentExpData = null;
+                        updateVerifyToggleButton(null);
+                    }
+                } catch (err) {
+                    console.error(err);
+                }
+            }
+        }
     });
 
     // Initial course buttons creation and default selection of Course 1 (index 0)
@@ -518,10 +683,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    filterContenido.addEventListener('change', (e) => {
-        btnEstudiar.disabled = (e.target.value === "");
-    });
-
     btnEstudiar.addEventListener('click', async () => {
         const cursoIdx = filterCurso.value;
         const bloqueName = filterBloque.value;
@@ -581,11 +742,15 @@ document.addEventListener('DOMContentLoaded', () => {
             if (expResp.ok) {
                 const expData = await expResp.json();
                 window._currentExpData = expData;
+                updateVerifyToggleButton(expData);
                 videoUrl = expData.video_url || null;
                 visualUrl = expData.visual_url || null;
+            } else {
+                updateVerifyToggleButton(null);
             }
         } catch (e) {
             console.error(e);
+            updateVerifyToggleButton(null);
         }
 
         const hasVideo = videoUrl && videoUrl.trim();
@@ -1286,7 +1451,23 @@ function renderVideoMediaHtml(videoUrl) {
                             try {
                                 const parsed = JSON.parse(formattedEx);
                                 if (Array.isArray(parsed)) {
-                                    formattedEx = parsed.map(ex => String(ex).replace(/^•\s*/, '').trim()).filter(Boolean).join('\n\n');
+                                    formattedEx = parsed.map(ex => {
+                                        if (typeof ex === 'string') {
+                                            return ex.replace(/^•\s*/, '').trim();
+                                        }
+                                        if (ex && typeof ex === 'object') {
+                                            const parts = [];
+                                            if (ex.title) parts.push(`**${ex.title}**`);
+                                            if (ex.enunciado) parts.push(ex.enunciado);
+                                            if (Array.isArray(ex.pasos) && ex.pasos.length > 0) {
+                                                parts.push(ex.pasos.map(p => `- ${p}`).join('\n'));
+                                            }
+                                            if (ex.resultado) parts.push(`**Resultado:** ${ex.resultado}`);
+                                            if (parts.length > 0) return parts.join('\n\n');
+                                            return Object.values(ex).filter(Boolean).join(' ');
+                                        }
+                                        return String(ex);
+                                    }).filter(Boolean).join('\n\n---\n\n');
                                 }
                             } catch(e){}
                             addMessageWithTypewriter(formattedEx, expData.examples_visual_url || expData.visual_url, null);

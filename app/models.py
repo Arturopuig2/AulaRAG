@@ -11,7 +11,8 @@ class User(Base):
     email = Column(String, unique=True, index=True, nullable=False)
     name = Column(String, nullable=False)
     grade = Column(Integer, nullable=True, default=1)
-    hashed_password = Column(String, nullable=False)
+    hashed_password = Column(String, nullable=True)
+    google_id = Column(String, unique=True, index=True, nullable=True)
     is_admin = Column(Boolean, default=False)
     created_at = Column(DateTime, default=datetime.utcnow)
     last_seen_at = Column(DateTime, default=datetime.utcnow)
@@ -99,4 +100,39 @@ class CachedExplanation(Base):
     prompt_query = Column(Text, nullable=False)
     explanation_response = Column(Text, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class License(Base):
+    """Licencia de acceso a AulaRAG generada por el administrador."""
+    __tablename__ = "licencias"
+
+    id = Column(Integer, primary_key=True, index=True)
+    codigo = Column(String(20), unique=True, index=True, nullable=False)
+    tipo = Column(String(20), default="individual", nullable=False)  # individual | reutilizable
+    nota = Column(String(255), nullable=True)
+    estado = Column(String(20), default="activa", nullable=False)  # activa | revocada
+    creada_en = Column(DateTime, default=datetime.utcnow)
+
+    activaciones = relationship(
+        "LicenseActivation",
+        back_populates="licencia",
+        cascade="all, delete-orphan",
+        order_by="LicenseActivation.fecha_inicio.desc()",
+    )
+
+
+class LicenseActivation(Base):
+    """Registro de activación de una licencia por un alumno."""
+    __tablename__ = "licencia_activaciones"
+
+    id = Column(Integer, primary_key=True, index=True)
+    licencia_id = Column(Integer, ForeignKey("licencias.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    user_email = Column(String(255), nullable=False)
+    estado = Column(String(20), default="activa", nullable=False)  # activa | revocada
+    fecha_inicio = Column(DateTime, nullable=False)
+    fecha_caducidad = Column(DateTime, nullable=False)
+    creada_en = Column(DateTime, default=datetime.utcnow)
+
+    licencia = relationship("License", back_populates="activaciones")
 

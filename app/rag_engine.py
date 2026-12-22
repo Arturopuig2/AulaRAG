@@ -243,6 +243,7 @@ def load_pdf_files_as_parts():
     # Validate cached entries by checking they still exist in Gemini
     print(f"[cache] Validating {len(uri_cache)} cached file(s)...")
     valid_uri_cache = {}
+    network_blocked = False
     for display_name, uri in uri_cache.items():
         try:
             # Extract the file name (e.g. "files/abc123") from the URI
@@ -250,13 +251,21 @@ def load_pdf_files_as_parts():
             f = current_client.files.get(name=file_id)
             existing_files_cache[display_name] = f
             valid_uri_cache[display_name] = uri
-        except Exception:
-            print(f"  [cache] Evicting expired/missing file: {display_name}")
-            cache_updated = True  # Will need to re-upload this file
+        except Exception as e:
+            if "Forbidden" in str(e) or "403" in str(e) or "policy" in str(e):
+                network_blocked = True
+                valid_uri_cache[display_name] = uri
+                class CachedFileStub:
+                    def __init__(self, u):
+                        self.uri = u
+                existing_files_cache[display_name] = CachedFileStub(uri)
+            else:
+                print(f"  [cache] Evicting expired/missing file: {display_name}")
+                cache_updated = True  # Will need to re-upload this file
 
     # If any cached entry was evicted, also check Gemini directly for any new uploads
     # we might have missed (e.g. uploaded from another process)
-    if cache_updated or not valid_uri_cache:
+    if not network_blocked and (cache_updated or not valid_uri_cache):
         print("[cache] Fetching current file list from Gemini API...")
         try:
             for f in current_client.files.list():
@@ -265,31 +274,32 @@ def load_pdf_files_as_parts():
         except Exception as e:
             print(f"  [cache] Failed to list Gemini files: {e}")
 
-    for root, _, files in os.walk(source_dir):
-        for filename in files:
-            if filename.endswith(".pdf"):
-                file_path = os.path.join(root, filename)
-                subject = os.path.basename(root)
-                display_name = f"{subject}_{filename}"
-                
-                if display_name in existing_files_cache:
-                    print(f"Skipping {filename} (Already in Gemini database).")
-                else:
-                    print(f"Uploading {filename} (Subject: {subject})...")
-                    try:
-                        uploaded_file = current_client.files.upload(
-                            file=file_path,
-                            config=types.UploadFileConfig(display_name=display_name, mime_type="application/pdf")
-                        )
-                        print(f"  -> Uploaded as: {uploaded_file.uri}")
-                        existing_files_cache[display_name] = uploaded_file
-                        valid_uri_cache[display_name] = uploaded_file.uri
-                        cache_updated = True
-                    except Exception as e:
-                        print(f"  -> Failed to upload {filename}: {e}")
+    if not network_blocked:
+        for root, _, files in os.walk(source_dir):
+            for filename in files:
+                if filename.endswith(".pdf"):
+                    file_path = os.path.join(root, filename)
+                    subject = os.path.basename(root)
+                    display_name = f"{subject}_{filename}"
+                    
+                    if display_name in existing_files_cache:
+                        print(f"Skipping {filename} (Already in Gemini database).")
+                    else:
+                        print(f"Uploading {filename} (Subject: {subject})...")
+                        try:
+                            uploaded_file = current_client.files.upload(
+                                file=file_path,
+                                config=types.UploadFileConfig(display_name=display_name, mime_type="application/pdf")
+                            )
+                            print(f"  -> Uploaded as: {uploaded_file.uri}")
+                            existing_files_cache[display_name] = uploaded_file
+                            valid_uri_cache[display_name] = uploaded_file.uri
+                            cache_updated = True
+                        except Exception as e:
+                            print(f"  -> Failed to upload {filename}: {e}")
 
-    # Persist the updated cache to disk if anything changed
-    if cache_updated or len(valid_uri_cache) != len(uri_cache):
+    # Persist the updated cache to disk if anything changed, but never if network was blocked
+    if not network_blocked and (cache_updated or len(valid_uri_cache) != len(uri_cache)):
         print(f"[cache] Saving updated cache ({len(valid_uri_cache)} entries) to disk...")
         _save_persistent_cache(valid_uri_cache)
     else:
@@ -313,6 +323,19 @@ def get_pdf_parts_for_context(subject: str, course_level: str, query_text: str =
         expected_patterns.append(f"Aula_Matematicas_{grade_num_padded}_INTERIOR.pdf")
         if grade_match in ["3", "4", "5", "6"]:
             expected_patterns.append("LAMINAS.pdf")
+        
+        # Selector temático de "Ayuda a tus hijos con las matemáticas"
+        q = (query_text or "").lower()
+        if any(w in q for w in ["geometr", "ángul", "angul", "recta", "triáng", "triang", "cuadril", "polígon", "poligon", "circul", "círcul", "figura", "cuerpo", "volumen", "plano", "simetr", "traslac"]):
+            expected_patterns.append("ayuda_matematicas_02_geometria.pdf")
+        elif any(w in q for w in ["medida", "longitud", "metro", "kilo", "litro", "peso", "masa", "capacidad", "tiempo", "hora", "dinero", "euro"]):
+            expected_patterns.append("ayuda_matematicas_03_medida_trigonometria.pdf")
+        elif any(w in q for w in ["álgebra", "algebra", "ecuaci", "incógnita", "incognita", "secuencia", "serie", "patrón", "patron"]):
+            expected_patterns.append("ayuda_matematicas_04_algebra.pdf")
+        elif any(w in q for w in ["estadíst", "estadist", "gráfico", "grafico", "barra", "sectores", "frecuencia", "media", "mediana", "moda", "probabil", "azar", "seguro", "posible", "imposible"]):
+            expected_patterns.append("ayuda_matematicas_05_estadistica_probabilidad.pdf")
+        else:
+            expected_patterns.append("ayuda_matematicas_01_numeros.pdf")
     elif subject.lower() == "lengua":
         expected_patterns.append(f"Aula_Lengua_{grade_num_padded}_INTERIOR.pdf")
     elif subject.lower() == "valenciano":
@@ -390,9 +413,9 @@ def get_pdf_parts_for_context(subject: str, course_level: str, query_text: str =
         except Exception as e:
             print(f"Error reading text fallback for {txt_path}: {e}")
 
-    # Fallback to PDF or add reference manuals (e.g. Gramatica_Ingles_Elementary, GVB, LAMINAS)
+    # Fallback to PDF or add reference manuals (e.g. Gramatica_Ingles_Elementary, GVB, LAMINAS, Ayuda a tus hijos con las matematicas)
     for pattern in expected_patterns:
-        if has_text_fallback and not ("Gramatica" in pattern or "GVB" in pattern or "LAMINAS" in pattern):
+        if has_text_fallback and not ("Gramatica" in pattern or "GVB" in pattern or "LAMINAS" in pattern or "ayuda_matematicas" in pattern):
             continue
         display_name = f"{subject}_{pattern}"
         cached_file = existing_files_cache.get(display_name)

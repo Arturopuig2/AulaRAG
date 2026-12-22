@@ -3,19 +3,21 @@ import csv
 import json
 import os
 import re
+import secrets
 import shutil
+import string
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File, Form
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import or_
 
 from ..database import get_db
-from ..models import User, Explanation
+from ..models import User, Explanation, License, LicenseActivation
 from ..auth import get_current_user  # re-use existing auth helper
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -790,3 +792,227 @@ def _explanation_to_dict(e: Explanation) -> dict:
         "is_verified":     e.is_verified,
         "created_at":      e.created_at.isoformat() if e.created_at else None,
     }
+
+
+# ── Licenses Management API (Modelo AulaCorrector) ───────────────────────────
+
+LICENSE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ123456789"
+LICENSE_LENGTH = 9
+
+
+def _generate_license_code(db: Session) -> str:
+    """Genera un código único de 9 caracteres (sin O, I ni 0)."""
+    for _ in range(30):
+        code = "".join(secrets.choice(LICENSE_ALPHABET) for _ in range(LICENSE_LENGTH))
+        if not db.query(License).filter(License.codigo == code).first():
+            return code
+    raise HTTPException(500, "No se pudo generar un código de licencia único")
+
+
+def _serialize_license(lic: License) -> dict:
+    ahora = datetime.utcnow()
+    activaciones_out = [
+        {
+            "id": act.id,
+            "licencia_id": act.licencia_id,
+            "user_id": act.user_id,
+            "user_email": act.user_email,
+            "estado": act.estado,
+            "fecha_inicio": act.fecha_inicio.isoformat() if act.fecha_inicio else None,
+            "fecha_caducidad": act.fecha_caducidad.isoformat() if act.fecha_caducidad else None,
+            "caducada": bool(act.fecha_caducidad and act.fecha_caducidad <= ahora),
+        }
+        for act in lic.activaciones
+    ]
+    return {
+        "id": lic.id,
+        "codigo": lic.codigo,
+        "tipo": lic.tipo,
+        "nota": lic.nota or "",
+        "estado": lic.estado,
+        "creada_en": lic.creada_en.isoformat() if lic.creada_en else None,
+        "activaciones": activaciones_out,
+    }
+
+
+@router.get("/api/licenses")
+async def list_licenses(
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    licencias = (
+        db.query(License)
+        .options(joinedload(License.activaciones))
+        .order_by(License.creada_en.desc(), License.id.desc())
+        .all()
+    )
+    return {"items": [_serialize_license(lic) for lic in licencias]}
+
+
+@router.post("/api/licenses")
+async def create_licenses(
+    request: Request,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    data = await request.json()
+    tipo = (data.get("tipo") or "individual").strip().lower()
+    if tipo not in ("individual", "reutilizable"):
+        tipo = "individual"
+    try:
+        cantidad = int(data.get("cantidad", 1))
+    except (TypeError, ValueError):
+        cantidad = 1
+    cantidad = 1 if tipo == "reutilizable" else max(1, min(cantidad, 50))
+    nota_clean = (data.get("nota") or "").strip() or None
+
+    creadas = []
+    for _ in range(cantidad):
+        lic = License(
+            codigo=_generate_license_code(db),
+            tipo=tipo,
+            nota=nota_clean,
+            estado="activa",
+        )
+        db.add(lic)
+        db.flush()
+        creadas.append(lic)
+
+    db.commit()
+    for lic in creadas:
+        db.refresh(lic)
+    return {"ok": True, "created": [_serialize_license(lic) for lic in creadas]}
+
+
+@router.put("/api/licenses/{lid}/revocar")
+async def revoke_license(
+    lid: int,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    lic = (
+        db.query(License)
+        .options(joinedload(License.activaciones))
+        .filter(License.id == lid)
+        .first()
+    )
+    if not lic:
+        raise HTTPException(404, "Licencia no encontrada")
+    lic.estado = "revocada"
+    for act in lic.activaciones:
+        act.estado = "revocada"
+    db.commit()
+    db.refresh(lic)
+    return {"ok": True, "license": _serialize_license(lic)}
+
+
+@router.put("/api/licenses/{lid}/reactivar")
+async def reactivate_license(
+    lid: int,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    lic = (
+        db.query(License)
+        .options(joinedload(License.activaciones))
+        .filter(License.id == lid)
+        .first()
+    )
+    if not lic:
+        raise HTTPException(404, "Licencia no encontrada")
+    lic.estado = "activa"
+    for act in lic.activaciones:
+        act.estado = "activa"
+    db.commit()
+    db.refresh(lic)
+    return {"ok": True, "license": _serialize_license(lic)}
+
+
+@router.put("/api/licenses/activaciones/{act_id}/revocar")
+async def revoke_activation(
+    act_id: int,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    act = db.query(LicenseActivation).filter(LicenseActivation.id == act_id).first()
+    if not act:
+        raise HTTPException(404, "Activación no encontrada")
+    act.estado = "revocada"
+    db.commit()
+    lic = (
+        db.query(License)
+        .options(joinedload(License.activaciones))
+        .filter(License.id == act.licencia_id)
+        .first()
+    )
+    return {"ok": True, "license": _serialize_license(lic)}
+
+
+@router.put("/api/licenses/activaciones/{act_id}/reactivar")
+async def reactivate_activation(
+    act_id: int,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    act = db.query(LicenseActivation).filter(LicenseActivation.id == act_id).first()
+    if not act:
+        raise HTTPException(404, "Activación no encontrada")
+    act.estado = "activa"
+    if act.licencia and act.licencia.estado == "revocada":
+        act.licencia.estado = "activa"
+    db.commit()
+    lic = (
+        db.query(License)
+        .options(joinedload(License.activaciones))
+        .filter(License.id == act.licencia_id)
+        .first()
+    )
+    return {"ok": True, "license": _serialize_license(lic)}
+
+
+@router.put("/api/licenses/activaciones/{act_id}/caducidad")
+async def update_activation_expiration(
+    act_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    act = db.query(LicenseActivation).filter(LicenseActivation.id == act_id).first()
+    if not act:
+        raise HTTPException(404, "Activación no encontrada")
+    data = await request.json()
+    raw_date = (data.get("fecha_caducidad") or "").strip()
+    if not raw_date:
+        raise HTTPException(400, "Debes indicar una fecha de caducidad válida")
+
+    try:
+        if len(raw_date) == 10:
+            parsed = datetime.strptime(raw_date, "%Y-%m-%d").replace(hour=23, minute=59, second=59)
+        else:
+            parsed = datetime.fromisoformat(raw_date.replace("Z", "+00:00")).replace(tzinfo=None)
+    except ValueError:
+        raise HTTPException(400, "Formato de fecha inválido (usa YYYY-MM-DD)")
+
+    act.fecha_caducidad = parsed
+    db.commit()
+    lic = (
+        db.query(License)
+        .options(joinedload(License.activaciones))
+        .filter(License.id == act.licencia_id)
+        .first()
+    )
+    return {"ok": True, "license": _serialize_license(lic)}
+
+
+@router.delete("/api/licenses/{lid}")
+async def delete_license(
+    lid: int,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    lic = db.query(License).filter(License.id == lid).first()
+    if not lic:
+        raise HTTPException(404, "Licencia no encontrada")
+    db.delete(lic)
+    db.commit()
+    return {"ok": True}

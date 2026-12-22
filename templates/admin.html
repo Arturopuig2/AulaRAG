@@ -661,16 +661,24 @@
         <header>
             <div class="brand-container">
                 <div>
-                    <h1>Gestor de Contenidos</h1>
-                    <div class="subtitle">Pizarra Digital - Banco de Ejercicios y Teoría Maestra</div>
+                    <h1 id="admin-page-title">Gestor de Contenidos</h1>
+                    <div class="subtitle" id="admin-page-subtitle">Pizarra Digital - Banco de Ejercicios y Teoría Maestra</div>
                 </div>
             </div>
             <div class="header-actions">
                 <a href="/" class="btn btn-outline">⬅️ Volver a Pizarra</a>
                 <button class="btn btn-primary" id="btn-create-action" onclick="handleCreateAction()">✨ Nueva Explicación</button>
+                <button class="btn btn-primary" id="btn-create-license" onclick="openLicenseCreateModal()" style="display: none;">🔑 Nueva Licencia</button>
+                <button type="button" class="btn btn-outline" onclick="logoutAdmin()" style="color: #dc2626; border-color: #fca5a5;">🚪 Cerrar sesión</button>
             </div>
         </header>
 
+        <div class="tabs" role="tablist" aria-label="Secciones de administración">
+            <button type="button" class="tab-btn active" id="nav-tab-content" onclick="switchAdminSection('content')">📚 Gestor de Contenidos</button>
+            <button type="button" class="tab-btn" id="nav-tab-licenses" onclick="switchAdminSection('licenses')">🔑 Licencias</button>
+        </div>
+
+        <div id="section-content">
         <!-- Filter Bar con Selectores para Asignatura, Curso, Bloque, Contenido y Verificación -->
         <div class="card filter-bar">
             <div class="filter-group">
@@ -757,6 +765,74 @@
             </table>
             <div id="empty-explanations" style="padding: 4rem; text-align: center; color: var(--text-muted); display: none;">
                 No se han encontrado lecciones explicativas.
+            </div>
+        </div>
+        </div><!-- /#section-content -->
+
+        <!-- Licenses Section (Modelo AulaCorrector) -->
+        <div id="section-licenses" style="display: none;">
+            <!-- Formulario crear licencias -->
+            <div class="card" style="padding: 1.5rem; margin-bottom: 1.5rem;">
+                <div style="font-weight: 800; font-size: 1rem; margin-bottom: 1rem; color: #0f172a;">🔑 Generar nuevas licencias</div>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; align-items: end;">
+                    <div class="filter-group">
+                        <label for="lic-create-tipo">Tipo de licencia</label>
+                        <select id="lic-create-tipo" onchange="onLicTipoChange()">
+                            <option value="individual">Individual (1 alumno/a)</option>
+                            <option value="reutilizable">Reutilizable (varios alumnos)</option>
+                        </select>
+                    </div>
+                    <div class="filter-group" id="lic-create-count-group">
+                        <label for="lic-create-count">Cantidad</label>
+                        <input type="number" id="lic-create-count" min="1" max="50" value="1" style="padding: 0.65rem; border: 1.5px solid var(--border); border-radius: 10px; font-size: 0.95rem;">
+                    </div>
+                    <div class="filter-group">
+                        <label for="lic-create-notes">Nota / Etiqueta (opcional)</label>
+                        <input type="text" id="lic-create-notes" placeholder="Ej: CEIP San Juan / 3ºA" style="padding: 0.65rem; border: 1.5px solid var(--border); border-radius: 10px; font-size: 0.95rem;">
+                    </div>
+                    <div>
+                        <button type="button" class="btn btn-primary" style="width: 100%; justify-content: center;" onclick="createLicenses()">+ Generar licencia</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Listado de licencias -->
+            <div class="card" style="padding: 1.5rem;">
+                <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1.25rem;">
+                    <h2 style="font-size: 1.05rem; font-weight: 800; color: #0f172a;">Licencias creadas (<span id="licenses-count">0</span>)</h2>
+                    <input type="text" id="lic-search-input" oninput="renderLicensesList()" placeholder="🔍 Buscar código, nota o correo..." style="padding: 0.6rem 1rem; border: 1.5px solid var(--border); border-radius: 10px; font-size: 0.9rem; width: 280px; max-width: 100%;">
+                </div>
+                <div id="licenses-list-container" style="display: flex; flex-direction: column; gap: 1rem;">
+                    <!-- JS Injected -->
+                </div>
+                <div id="empty-licenses" style="padding: 3rem; text-align: center; color: var(--text-muted); display: none;">
+                    No hay licencias creadas todavía.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Cambiar Caducidad de Activación -->
+    <div id="modal-license-expiration" class="modal-overlay">
+        <div class="modal" style="max-width: 440px;">
+            <div class="modal-header">
+                <h2>📅 Cambiar Fecha de Caducidad</h2>
+                <button class="btn-icon" onclick="closeLicenseModal('modal-license-expiration')">✕</button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="lic-exp-act-id">
+                <div class="filter-group" style="margin-bottom: 1rem;">
+                    <label>Alumno</label>
+                    <div id="lic-exp-email" style="font-weight: 800; font-size: 0.95rem; color: #0f172a;"></div>
+                </div>
+                <div class="filter-group">
+                    <label for="lic-exp-date">Nueva fecha de caducidad</label>
+                    <input type="date" id="lic-exp-date" style="padding: 0.7rem; border: 1.5px solid var(--border); border-radius: 10px; font-size: 1rem;">
+                </div>
+            </div>
+            <div class="modal-footer" style="padding: 1rem 1.5rem; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 0.75rem;">
+                <button type="button" class="btn btn-outline" onclick="closeLicenseModal('modal-license-expiration')">Cancelar</button>
+                <button type="button" class="btn btn-primary" onclick="saveActivationExpiration()">Guardar Fecha</button>
             </div>
         </div>
     </div>
@@ -1899,6 +1975,335 @@
         function escapeHtml(str) {
             if (!str) return '';
             return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+        }
+
+        // ── Admin Section Switcher & Licenses Management (Modelo AulaCorrector) ──
+        let allLicensesCache = [];
+
+        function switchAdminSection(section) {
+            const contentSec = document.getElementById('section-content');
+            const licensesSec = document.getElementById('section-licenses');
+            const tabContent = document.getElementById('nav-tab-content');
+            const tabLicenses = document.getElementById('nav-tab-licenses');
+            const btnCreateContent = document.getElementById('btn-create-action');
+            const btnCreateLicense = document.getElementById('btn-create-license');
+            const titleEl = document.getElementById('admin-page-title');
+            const subEl = document.getElementById('admin-page-subtitle');
+
+            if (section === 'licenses') {
+                contentSec.style.display = 'none';
+                licensesSec.style.display = 'block';
+                tabContent.classList.remove('active');
+                tabLicenses.classList.add('active');
+                btnCreateContent.style.display = 'none';
+                if (btnCreateLicense) btnCreateLicense.style.display = 'none';
+                titleEl.textContent = 'LICENCIAS';
+                subEl.textContent = 'Crea y gestiona licencias de acceso para el alumnado (365 días desde la activación)';
+                loadLicenses();
+            } else {
+                contentSec.style.display = 'block';
+                licensesSec.style.display = 'none';
+                tabContent.classList.add('active');
+                tabLicenses.classList.remove('active');
+                btnCreateContent.style.display = 'inline-flex';
+                if (btnCreateLicense) btnCreateLicense.style.display = 'none';
+                titleEl.textContent = 'Gestor de Contenidos';
+                subEl.textContent = 'Pizarra Digital - Banco de Ejercicios y Teoría Maestra';
+            }
+        }
+
+        function onLicTipoChange() {
+            const tipo = document.getElementById('lic-create-tipo').value;
+            document.getElementById('lic-create-count-group').style.display = tipo === 'individual' ? 'flex' : 'none';
+        }
+
+        function formatLicenseDate(isoStr) {
+            if (!isoStr) return '—';
+            const d = new Date(isoStr);
+            if (isNaN(d.getTime())) return '—';
+            return d.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        }
+
+        async function loadLicenses() {
+            try {
+                const res = await fetch('/admin/api/licenses');
+                if (!res.ok) {
+                    showToast('Error al cargar licencias', true);
+                    return;
+                }
+                const data = await res.json();
+                allLicensesCache = data.items || [];
+                renderLicensesList();
+            } catch (e) {
+                showToast('Error de conexión al cargar licencias', true);
+            }
+        }
+
+        function renderLicensesList() {
+            const container = document.getElementById('licenses-list-container');
+            const emptyEl = document.getElementById('empty-licenses');
+            const countEl = document.getElementById('licenses-count');
+            const q = (document.getElementById('lic-search-input')?.value || '').trim().toLowerCase();
+
+            const filtered = !q ? allLicensesCache : allLicensesCache.filter(lic => {
+                if (lic.codigo.toLowerCase().includes(q)) return true;
+                if ((lic.nota || '').toLowerCase().includes(q)) return true;
+                return (lic.activaciones || []).some(a => (a.user_email || '').toLowerCase().includes(q));
+            });
+
+            countEl.textContent = filtered.length;
+            container.innerHTML = '';
+
+            if (filtered.length === 0) {
+                emptyEl.style.display = 'block';
+                return;
+            }
+            emptyEl.style.display = 'none';
+
+            filtered.forEach(lic => {
+                const isRevoked = lic.estado === 'revocada';
+                const isReusable = lic.tipo === 'reutilizable';
+                const acts = lic.activaciones || [];
+
+                const estadoBadge = isRevoked
+                    ? `<span style="padding:3px 10px;border-radius:12px;font-size:0.75rem;font-weight:800;background:#fee2e2;color:#991b1b;">⛔ Revocada</span>`
+                    : `<span style="padding:3px 10px;border-radius:12px;font-size:0.75rem;font-weight:800;background:#dcfce7;color:#166534;">✅ Activa</span>`;
+
+                const tipoBadge = isReusable
+                    ? `<span style="padding:3px 10px;border-radius:12px;font-size:0.75rem;font-weight:800;background:#e0e7ff;color:#3730a3;">👥 Reutilizable (${acts.length})</span>`
+                    : `<span style="padding:3px 10px;border-radius:12px;font-size:0.75rem;font-weight:800;background:#f1f5f9;color:#475569;">👤 Individual</span>`;
+
+                const card = document.createElement('div');
+                card.style.cssText = 'padding: 0.85rem 1.1rem; border-radius: 14px; border: 1.5px solid #e2e8f0; background: #f8fafc;';
+
+                if (!isReusable || acts.length === 0) {
+                    const act = acts[0] || null;
+                    const singleRevoked = isRevoked || (act && act.estado === 'revocada');
+                    const singleBadge = singleRevoked
+                        ? `<span style="padding:3px 10px;border-radius:12px;font-size:0.75rem;font-weight:800;background:#fee2e2;color:#991b1b;">⛔ Revocada</span>`
+                        : (act && act.caducada)
+                            ? `<span style="padding:3px 10px;border-radius:12px;font-size:0.75rem;font-weight:800;background:#f1f5f9;color:#475569;">⌛ Caducada</span>`
+                            : `<span style="padding:3px 10px;border-radius:12px;font-size:0.75rem;font-weight:800;background:#dcfce7;color:#166534;">✅ Activa</span>`;
+                    const expVal = act && act.fecha_caducidad ? act.fecha_caducidad.slice(0, 10) : '';
+                    const actInfoHtml = act
+                        ? `<span style="font-size:0.86rem;color:#0f172a;"><strong>${escapeHtml(act.user_email)}</strong></span>
+                           <span style="font-size:0.84rem;color:#64748b;">Inicio: <strong>${formatLicenseDate(act.fecha_inicio)}</strong></span>
+                           <span style="font-size:0.84rem;color:#64748b;">Caduca: <strong>${formatLicenseDate(act.fecha_caducidad)}</strong></span>`
+                        : `<span style="font-size:0.84rem;color:#94a3b8;">Sin activar</span>`;
+
+                    card.innerHTML = `
+                        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.75rem;">
+                            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.65rem;">
+                                <code style="background:#ffffff;border:1px solid #cbd5e1;padding:4px 10px;border-radius:8px;font-weight:800;font-size:0.95rem;letter-spacing:0.06em;color:#0f172a;">${escapeHtml(lic.codigo)}</code>
+                                <button type="button" class="btn-icon" title="Copiar código" onclick="copyLicenseCode('${escapeHtml(lic.codigo)}')">📋</button>
+                                ${tipoBadge}
+                                ${singleBadge}
+                                ${lic.nota ? `<span style="font-size:0.84rem;color:#475569;font-weight:600;">· ${escapeHtml(lic.nota)}</span>` : ''}
+                                ${actInfoHtml}
+                            </div>
+                            <div style="display:flex;flex-wrap:wrap;gap:0.45rem;">
+                                ${singleRevoked
+                                    ? `<button type="button" class="btn btn-outline" style="padding:5px 11px;font-size:0.8rem;color:#15803d;border-color:#86efac;" onclick="reactivateLicense(${lic.id})">Reactivar</button>`
+                                    : `<button type="button" class="btn btn-outline" style="padding:5px 11px;font-size:0.8rem;color:#b45309;border-color:#fcd34d;" onclick="revokeLicense(${lic.id})">Revocar</button>`
+                                }
+                                ${act ? `<button type="button" class="btn btn-outline" style="padding:5px 11px;font-size:0.8rem;" onclick="openActivationExpirationModal(${act.id}, '${escapeHtml(act.user_email)}', '${expVal}')">📅 Caducidad</button>` : ''}
+                                <button type="button" class="btn btn-outline" style="padding:5px 11px;font-size:0.8rem;color:#dc2626;border-color:#fca5a5;" onclick="deleteLicense(${lic.id})">🗑️ Eliminar</button>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    const actsHtml = `<div style="display:flex;flex-direction:column;gap:0.5rem;margin-top:0.65rem;">` + acts.map(act => {
+                        const actRevoked = act.estado === 'revocada';
+                        const actStatus = actRevoked
+                            ? `<span style="padding:2px 8px;border-radius:10px;font-size:0.72rem;font-weight:800;background:#fee2e2;color:#991b1b;">Revocada</span>`
+                            : act.caducada
+                                ? `<span style="padding:2px 8px;border-radius:10px;font-size:0.72rem;font-weight:800;background:#f1f5f9;color:#475569;">Caducada</span>`
+                                : `<span style="padding:2px 8px;border-radius:10px;font-size:0.72rem;font-weight:800;background:#dcfce7;color:#166534;">Activa</span>`;
+                        const expVal = act.fecha_caducidad ? act.fecha_caducidad.slice(0, 10) : '';
+                        return `
+                            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.75rem;background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;padding:0.55rem 0.9rem;">
+                                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.75rem;font-size:0.86rem;">
+                                    <strong>${escapeHtml(act.user_email)}</strong>
+                                    ${actStatus}
+                                    <span style="color:#64748b;">Inicio: <strong>${formatLicenseDate(act.fecha_inicio)}</strong></span>
+                                    <span style="color:#64748b;">Caduca: <strong>${formatLicenseDate(act.fecha_caducidad)}</strong></span>
+                                </div>
+                                <div style="display:flex;gap:0.4rem;">
+                                    ${actRevoked
+                                        ? `<button type="button" class="btn btn-outline" style="padding:3px 9px;font-size:0.76rem;color:#15803d;border-color:#86efac;" onclick="reactivateActivation(${act.id})">Reactivar</button>`
+                                        : `<button type="button" class="btn btn-outline" style="padding:3px 9px;font-size:0.76rem;color:#b45309;border-color:#fcd34d;" onclick="revokeActivation(${act.id})">Revocar</button>`
+                                    }
+                                    <button type="button" class="btn btn-outline" style="padding:3px 9px;font-size:0.76rem;" onclick="openActivationExpirationModal(${act.id}, '${escapeHtml(act.user_email)}', '${expVal}')">📅 Caducidad</button>
+                                </div>
+                            </div>
+                        `;
+                    }).join('') + `</div>`;
+
+                    card.innerHTML = `
+                        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.75rem;">
+                            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.65rem;">
+                                <code style="background:#ffffff;border:1px solid #cbd5e1;padding:4px 10px;border-radius:8px;font-weight:800;font-size:0.95rem;letter-spacing:0.06em;color:#0f172a;">${escapeHtml(lic.codigo)}</code>
+                                <button type="button" class="btn-icon" title="Copiar código" onclick="copyLicenseCode('${escapeHtml(lic.codigo)}')">📋</button>
+                                ${tipoBadge}
+                                ${estadoBadge}
+                                ${lic.nota ? `<span style="font-size:0.84rem;color:#475569;font-weight:600;">· ${escapeHtml(lic.nota)}</span>` : ''}
+                            </div>
+                            <div style="display:flex;gap:0.5rem;">
+                                ${isRevoked
+                                    ? `<button type="button" class="btn btn-outline" style="padding:5px 11px;font-size:0.8rem;color:#15803d;border-color:#86efac;" onclick="reactivateLicense(${lic.id})">Reactivar licencia</button>`
+                                    : `<button type="button" class="btn btn-outline" style="padding:5px 11px;font-size:0.8rem;color:#b45309;border-color:#fcd34d;" onclick="revokeLicense(${lic.id})">Revocar licencia</button>`
+                                }
+                                <button type="button" class="btn btn-outline" style="padding:5px 11px;font-size:0.8rem;color:#dc2626;border-color:#fca5a5;" onclick="deleteLicense(${lic.id})">🗑️ Eliminar</button>
+                            </div>
+                        </div>
+                        ${actsHtml}
+                    `;
+                }
+                container.appendChild(card);
+            });
+        }
+
+        function copyLicenseCode(code) {
+            if (navigator.clipboard) {
+                navigator.clipboard.writeText(code).then(() => showToast('Código copiado: ' + code));
+            }
+        }
+
+        function logoutAdmin() {
+            document.cookie = 'access_token=; path=/; max-age=0';
+            window.location.href = '/login';
+        }
+
+        function openActivationExpirationModal(actId, email, currentDate) {
+            document.getElementById('lic-exp-act-id').value = actId;
+            document.getElementById('lic-exp-email').textContent = email;
+            document.getElementById('lic-exp-date').value = currentDate || new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10);
+            document.getElementById('modal-license-expiration').classList.add('active');
+        }
+
+        function closeLicenseModal(modalId) {
+            document.getElementById(modalId).classList.remove('active');
+        }
+
+        async function createLicenses() {
+            const tipo = document.getElementById('lic-create-tipo').value;
+            const cantidad = parseInt(document.getElementById('lic-create-count').value) || 1;
+            const nota = document.getElementById('lic-create-notes').value.trim();
+            try {
+                const res = await fetch('/admin/api/licenses', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ tipo, cantidad, nota })
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    document.getElementById('lic-create-notes').value = '';
+                    document.getElementById('lic-create-count').value = 1;
+                    showToast(`Se han generado ${data.created.length} licencia(s)`);
+                    loadLicenses();
+                } else {
+                    showToast('Error al crear licencias', true);
+                }
+            } catch (e) {
+                showToast('Error de conexión', true);
+            }
+        }
+
+        async function revokeLicense(id) {
+            if (!confirm('¿Revocar esta licencia y todas sus activaciones?')) return;
+            try {
+                const res = await fetch(`/admin/api/licenses/${id}/revocar`, { method: 'PUT' });
+                if (res.ok) {
+                    showToast('Licencia revocada');
+                    loadLicenses();
+                } else {
+                    showToast('Error al revocar', true);
+                }
+            } catch (e) {
+                showToast('Error de conexión', true);
+            }
+        }
+
+        async function reactivateLicense(id) {
+            try {
+                const res = await fetch(`/admin/api/licenses/${id}/reactivar`, { method: 'PUT' });
+                if (res.ok) {
+                    showToast('Licencia reactivada');
+                    loadLicenses();
+                } else {
+                    showToast('Error al reactivar', true);
+                }
+            } catch (e) {
+                showToast('Error de conexión', true);
+            }
+        }
+
+        async function revokeActivation(actId) {
+            try {
+                const res = await fetch(`/admin/api/licenses/activaciones/${actId}/revocar`, { method: 'PUT' });
+                if (res.ok) {
+                    showToast('Activación revocada');
+                    loadLicenses();
+                } else {
+                    showToast('Error al revocar activación', true);
+                }
+            } catch (e) {
+                showToast('Error de conexión', true);
+            }
+        }
+
+        async function reactivateActivation(actId) {
+            try {
+                const res = await fetch(`/admin/api/licenses/activaciones/${actId}/reactivar`, { method: 'PUT' });
+                if (res.ok) {
+                    showToast('Activación reactivada');
+                    loadLicenses();
+                } else {
+                    showToast('Error al reactivar activación', true);
+                }
+            } catch (e) {
+                showToast('Error de conexión', true);
+            }
+        }
+
+        async function saveActivationExpiration() {
+            const actId = document.getElementById('lic-exp-act-id').value;
+            const fecha_caducidad = document.getElementById('lic-exp-date').value;
+            if (!fecha_caducidad) {
+                showToast('Selecciona una fecha válida', true);
+                return;
+            }
+            try {
+                const res = await fetch(`/admin/api/licenses/activaciones/${actId}/caducidad`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ fecha_caducidad })
+                });
+                if (res.ok) {
+                    closeLicenseModal('modal-license-expiration');
+                    showToast('Fecha de caducidad actualizada');
+                    loadLicenses();
+                } else {
+                    showToast('Error al actualizar la fecha', true);
+                }
+            } catch (e) {
+                showToast('Error de conexión', true);
+            }
+        }
+
+        async function deleteLicense(id) {
+            if (!confirm('¿Eliminar definitivamente esta licencia y su historial de activaciones?')) return;
+            try {
+                const res = await fetch(`/admin/api/licenses/${id}`, { method: 'DELETE' });
+                if (res.ok) {
+                    showToast('Licencia eliminada');
+                    loadLicenses();
+                } else {
+                    showToast('Error al eliminar', true);
+                }
+            } catch (e) {
+                showToast('Error de conexión', true);
+            }
         }
     </script>
 </body>
