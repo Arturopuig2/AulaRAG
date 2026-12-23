@@ -249,8 +249,8 @@
                         oninput="updateSaveButtonState()">
                 </div>
 
-                <div class="form-group" id="profile-confirm-password-group" style="display: none;">
-                    <label for="profile-confirm-password">Confirmar nueva contraseña</label>
+                <div class="form-group" id="profile-confirm-password-group">
+                    <label for="profile-confirm-password">Confirmar nueva contraseña <span style="font-weight: 400; color: #64748b; font-size: 0.85em;">(opcional)</span></label>
                     <input type="password" id="profile-confirm-password" class="profile-input"
                         placeholder="Repite la nueva contraseña" autocomplete="new-password"
                         oninput="updateSaveButtonState()">
@@ -367,13 +367,12 @@
             const passChanged = Boolean(newPass);
 
             if (confirmEmailGroup) confirmEmailGroup.style.display = emailChanged ? 'block' : 'none';
-            if (confirmGroup) confirmGroup.style.display = passChanged ? 'block' : 'none';
             const needsCurrentPass = (emailChanged || passChanged) && Boolean(currentUserData.has_password);
             if (currentGroup) currentGroup.style.display = needsCurrentPass ? 'block' : 'none';
 
             const hasChanges = nameChanged || emailChanged || passChanged;
             const missingConfirmEmail = emailChanged && !confirmEmail;
-            const missingConfirmPass = passChanged && !confirmPass;
+            const missingConfirmPass = (passChanged || Boolean(confirmPass)) && (!newPass || !confirmPass);
             const missingCurrentPass = needsCurrentPass && !currentPass;
             saveBtn.disabled = !currentName || !currentEmail || !hasChanges || missingConfirmEmail || missingConfirmPass || missingCurrentPass;
         }
