@@ -274,38 +274,35 @@
             if (match) return match[2];
         }
 
-        if (!getCookie('access_token')) {
-            window.location.href = '/login';
-        } else {
-            fetch('/auth/me', {
-                headers: { 'Authorization': 'Bearer ' + getCookie('access_token') }
-            }).then(r => r.json()).then(data => {
-                if (data.name) {
-                    currentUserData = data;
-                    document.getElementById('user-display-name').textContent = data.name;
-                    if (data.is_admin) {
-                        const adminContainer = document.getElementById('sidebar-admin-container');
-                        if (adminContainer) adminContainer.style.display = 'block';
-                        const verifyBtn = document.getElementById('btn-verify-toggle');
-                        if (verifyBtn) verifyBtn.style.display = 'flex';
-                    }
-                    if (data.grade) {
-                        const btn = document.querySelector(`.course-btn[data-course="${data.grade}"]`);
-                        if (btn) btn.click();
-                    }
-                    applyLicenseLockState(data);
-                } else {
-                    document.cookie = 'access_token=; path=/; max-age=0';
-                    window.location.href = '/login';
+        fetch('/auth/me').then(r => {
+            if (!r.ok) throw new Error('not_authenticated');
+            return r.json();
+        }).then(data => {
+            if (data.name) {
+                currentUserData = data;
+                document.getElementById('user-display-name').textContent = data.name;
+                if (data.is_admin) {
+                    const adminContainer = document.getElementById('sidebar-admin-container');
+                    if (adminContainer) adminContainer.style.display = 'block';
+                    const verifyBtn = document.getElementById('btn-verify-toggle');
+                    if (verifyBtn) verifyBtn.style.display = 'flex';
                 }
-            }).catch(() => {
-                document.cookie = 'access_token=; path=/; max-age=0';
+                if (data.grade) {
+                    const btn = document.querySelector(`.course-btn[data-course="${data.grade}"]`);
+                    if (btn) btn.click();
+                }
+                applyLicenseLockState(data);
+            } else {
                 window.location.href = '/login';
-            });
-        }
+            }
+        }).catch(() => {
+            window.location.href = '/login';
+        });
 
-        function logout() {
-            document.cookie = 'access_token=; path=/; max-age=0';
+        async function logout() {
+            try {
+                await fetch('/auth/logout', { method: 'POST' });
+            } catch (e) {}
             window.location.href = '/login';
         }
 
@@ -467,8 +464,7 @@
                 const resp = await fetch('/auth/activate-license', {
                     method: 'POST',
                     headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': 'Bearer ' + getCookie('access_token')
+                        'Content-Type': 'application/json'
                     },
                     body: JSON.stringify({ codigo })
                 });
@@ -516,8 +512,7 @@
             try {
                 const resp = await fetch('/auth/profile', {
                     method: 'POST',
-                    body: formData,
-                    headers: { 'Authorization': 'Bearer ' + getCookie('access_token') }
+                    body: formData
                 });
                 const res = await resp.json();
                 if (res.ok && res.user) {

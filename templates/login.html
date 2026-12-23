@@ -32,7 +32,8 @@
         }
 
         .auth-logo img {
-            max-height: 48px;
+            max-height: 70px;
+            width: auto;
         }
 
         .auth-card h2 {
@@ -224,7 +225,7 @@
 <body>
     <div class="auth-card">
         <div class="auth-logo">
-            <img src="/static/img/logo_aula.png" alt="Aula Logo">
+            <img src="/static/img/logo_aula_teoria.png" alt="Aula Teoría Logo">
         </div>
         <h2 id="auth-title">Iniciar Sesión</h2>
         <p class="auth-subtitle" id="auth-subtitle"></p>
@@ -381,13 +382,13 @@
         }
 
         // If already logged in, redirect to app. 
-        // We verify first to avoid redirect loops if the token is stale.
-        if (!rToken && document.cookie.includes('access_token')) {
+        // We verify against /auth/me (HttpOnly cookie is sent automatically).
+        if (!rToken) {
             fetch('/auth/me')
                 .then(r => {
                     if (r.ok) window.location.href = '/';
-                    else document.cookie = 'access_token=; path=/; max-age=0';
-                });
+                })
+                .catch(() => {});
         }
 
         document.getElementById('login-form').addEventListener('submit', async (e) => {
@@ -444,9 +445,7 @@
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.detail || 'Error de inicio de sesión');
 
-                // Store token in cookie (30 days)
-                const maxAge = 60 * 60 * 24 * 30;
-                document.cookie = `access_token=${data.access_token}; path=/; max-age=${maxAge}; SameSite=Lax`;
+                // El servidor establece la cookie HttpOnly access_token automáticamente
                 window.location.href = '/';
             } catch (err) {
                 errorEl.textContent = err.message;

@@ -12,14 +12,28 @@ DATABASE_URL = os.environ.get(
     f"sqlite:///{os.path.join(BASE_DIR, 'data', 'aula_rag.db')}"
 )
 
-# Render provides postgres:// but SQLAlchemy 1.4+ requires postgresql://
+# Render provides postgres:// but SQLAlchemy 1.4+ requires postgresql+psycopg2://
 if DATABASE_URL.startswith("postgres://"):
-    DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
+    DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql+psycopg2://", 1)
+elif DATABASE_URL.startswith("postgresql://") and "+psycopg2" not in DATABASE_URL:
+    DATABASE_URL = DATABASE_URL.replace("postgresql://", "postgresql+psycopg2://", 1)
 
-# SQLite needs check_same_thread=False; PostgreSQL does not accept that arg
-connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
+IS_SQLITE = DATABASE_URL.startswith("sqlite")
 
-engine = create_engine(DATABASE_URL, connect_args=connect_args)
+# Persistent storage directory (e.g. Render Disk /var/lib/aulateoria_data)
+STORAGE_DIR = os.environ.get("STORAGE_DIR", "").strip()
+UPLOADS_DIR = (
+    os.path.join(STORAGE_DIR, "uploads")
+    if STORAGE_DIR
+    else os.path.join(BASE_DIR, "static", "uploads")
+)
+os.makedirs(UPLOADS_DIR, exist_ok=True)
+
+# SQLite needs check_same_thread=False; PostgreSQL benefits from pool_pre_ping=True
+if IS_SQLITE:
+    engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
+else:
+    engine = create_engine(DATABASE_URL, pool_pre_ping=True)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
@@ -44,10 +58,11 @@ def run_migrations():
                 cursor = conn.execute(text("SELECT column_name FROM information_schema.columns WHERE table_name='explanations'"))
                 columns = [row[0] for row in cursor.fetchall()]
 
+            bool_default = "BOOLEAN DEFAULT 1" if IS_SQLITE else "BOOLEAN DEFAULT TRUE"
             new_columns = [
-                ("show_theory", "BOOLEAN DEFAULT 1"),
-                ("show_easier", "BOOLEAN DEFAULT 1"),
-                ("show_examples", "BOOLEAN DEFAULT 1"),
+                ("show_theory", bool_default),
+                ("show_easier", bool_default),
+                ("show_examples", bool_default),
             ]
 
             for col_name, col_type in new_columns:

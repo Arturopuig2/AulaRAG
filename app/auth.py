@@ -1,8 +1,9 @@
+import hashlib
 import os
 from datetime import datetime, timedelta
 from typing import Optional
 
-from fastapi import Depends, HTTPException, Request, status
+from fastapi import Depends, HTTPException, Request, Response, status
 from jose import JWTError, jwt
 from passlib.context import CryptContext
 from sqlalchemy.orm import Session
@@ -10,11 +11,52 @@ from sqlalchemy.orm import Session
 from . import models
 from .database import get_db
 
-SECRET_KEY = os.environ.get("SECRET_KEY", "aula-rag-secret-change-me-in-production")
+DEFAULT_SECRET_KEY = "aula-rag-secret-change-me-in-production"
+ENVIRONMENT = os.environ.get("ENVIRONMENT", "development").strip().lower()
+IS_PRODUCTION = ENVIRONMENT == "production"
+SECRET_KEY = os.environ.get("SECRET_KEY", DEFAULT_SECRET_KEY).strip()
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_DAYS = 30
 
+
+def validate_production_security() -> None:
+    """Impide arrancar en producción con una SECRET_KEY por defecto o demasiado corta."""
+    if IS_PRODUCTION and (not SECRET_KEY or SECRET_KEY == DEFAULT_SECRET_KEY or len(SECRET_KEY) < 32):
+        raise RuntimeError(
+            "SECRET_KEY de desarrollo o insegura detectada en producción. "
+            "Define una variable de entorno SECRET_KEY aleatoria de al menos 32 caracteres."
+        )
+
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto", bcrypt__rounds=12)
+
+
+def password_fingerprint(hashed_password: Optional[str]) -> str:
+    """Huella corta del hash actual para invalidar tokens al cambiar la contraseña."""
+    return hashlib.sha256((hashed_password or "").encode("utf-8")).hexdigest()[:16]
+
+
+def set_auth_cookie(response: Response, token: str) -> None:
+    """Establece la cookie HttpOnly de sesión (con Secure en producción HTTPS)."""
+    response.set_cookie(
+        key="access_token",
+        value=token,
+        max_age=60 * 60 * 24 * ACCESS_TOKEN_EXPIRE_DAYS,
+        path="/",
+        httponly=True,
+        secure=IS_PRODUCTION,
+        samesite="lax",
+    )
+
+
+def clear_auth_cookie(response: Response) -> None:
+    """Elimina la cookie de sesión."""
+    response.delete_cookie(
+        key="access_token",
+        path="/",
+        httponly=True,
+        secure=IS_PRODUCTION,
+        samesite="lax",
+    )
 
 
 def get_password_hash(password: str) -> str:
@@ -60,6 +102,8 @@ async def get_current_user(request: Request, db: Session = Depends(get_db)) -> m
 
     user = db.query(models.User).filter(models.User.email == email).first()
     if user is None:
+        raise credentials_exception
+    if "pwd_fp" in payload and payload.get("pwd_fp") != password_fingerprint(user.hashed_password):
         raise credentials_exception
     return user
 

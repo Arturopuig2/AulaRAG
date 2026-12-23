@@ -32,7 +32,8 @@
         }
 
         .auth-logo img {
-            max-height: 48px;
+            max-height: 70px;
+            width: auto;
         }
 
         .auth-card h2 {
@@ -193,7 +194,7 @@
 <body>
     <div class="auth-card">
         <div class="auth-logo">
-            <img src="/static/img/logo_aula.png" alt="Aula Logo">
+            <img src="/static/img/logo_aula_teoria.png" alt="Aula Teoría Logo">
         </div>
         <h2>Crear cuenta</h2>
         <div class="auth-error" id="error-msg"></div>
@@ -310,9 +311,7 @@
                 const loginData = await loginRes.json();
                 if (!loginRes.ok) throw new Error('Registro OK, pero error al iniciar sesión');
 
-                // 3. Store token
-                const maxAge = 60 * 60 * 24 * 30;
-                document.cookie = `access_token=${loginData.access_token}; path=/; max-age=${maxAge}; SameSite=Lax`;
+                // 3. El servidor establece la cookie HttpOnly access_token automáticamente
                 window.location.href = '/';
             } catch (err) {
                 errorEl.textContent = err.message;

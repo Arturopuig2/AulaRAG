@@ -16,7 +16,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import or_
 
-from ..database import get_db
+from ..database import UPLOADS_DIR, get_db
 from ..models import User, Explanation, License, LicenseActivation
 from ..auth import get_current_user  # re-use existing auth helper
 
@@ -41,7 +41,7 @@ DIFICULTAD_CODES = {
     "avanzada": "A",
 }
 
-UPLOAD_DIR = os.path.join(ROOT_DIR, "static", "uploads")
+UPLOAD_DIR = UPLOADS_DIR
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 async def _save_upload(file: UploadFile) -> str:
@@ -384,9 +384,8 @@ async def api_upload_image(file: UploadFile = File(...)):
 
     ext = os.path.splitext(file.filename)[1].lower() or ".png"
     filename = f"{uuid.uuid4()}{ext}"
-    uploads_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "static", "uploads")
-    os.makedirs(uploads_dir, exist_ok=True)
-    file_path = os.path.join(uploads_dir, filename)
+    os.makedirs(UPLOAD_DIR, exist_ok=True)
+    file_path = os.path.join(UPLOAD_DIR, filename)
 
     with open(file_path, "wb") as buffer:
         buffer.write(await file.read())
@@ -403,9 +402,8 @@ async def api_upload_video(file: UploadFile = File(...)):
         raise HTTPException(400, "El archivo debe ser un vídeo (MP4, WEBM, MOV, AVI).")
 
     filename = f"{uuid.uuid4()}{ext or '.mp4'}"
-    uploads_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "static", "uploads")
-    os.makedirs(uploads_dir, exist_ok=True)
-    file_path = os.path.join(uploads_dir, filename)
+    os.makedirs(UPLOAD_DIR, exist_ok=True)
+    file_path = os.path.join(UPLOAD_DIR, filename)
 
     with open(file_path, "wb") as buffer:
         buffer.write(await file.read())

@@ -1,4 +1,5 @@
 # Main FastAPI application for AulaRAG - Updated AgenteLengua rules to mandate concrete examples inside Explicación y Reglas
+from contextlib import asynccontextmanager
 import json
 import os
 import re
@@ -18,8 +19,14 @@ from typing import Optional, List
 from .rag_engine import get_gemini_response, get_gemini_response_stream, upload_new_file_to_gemini
 from . import models
 from .auth import (
+    ENVIRONMENT,
+    IS_PRODUCTION,
     SECRET_KEY,
     ALGORITHM,
+    validate_production_security,
+    password_fingerprint,
+    set_auth_cookie,
+    clear_auth_cookie,
     get_current_user,
     get_password_hash,
     verify_password,
@@ -29,17 +36,60 @@ from .auth import (
     require_active_license,
     ACCESS_TOKEN_EXPIRE_DAYS,
 )
-from .database import engine, get_db, run_migrations
+from .database import STORAGE_DIR, UPLOADS_DIR, engine, get_db, run_migrations
+from .rate_limit import (
+    limit_auth_login,
+    limit_auth_register,
+    limit_auth_forgot,
+    limit_license_activate,
+    limit_ai_requests,
+)
 from .security import sanitize_input_text, audit_child_safety_and_pii
 from .multi_agent_system import router
 
 
-# Create DB tables on startup & run migrations
-models.Base.metadata.create_all(bind=engine)
-run_migrations()
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    validate_production_security()
+    models.Base.metadata.create_all(bind=engine)
+    run_migrations()
+    yield
 
-app = FastAPI(title="Aula RAG AI Assistant")
+
+app = FastAPI(
+    title="Aula Teoría AI Assistant",
+    lifespan=lifespan,
+    docs_url=None if IS_PRODUCTION else "/docs",
+    redoc_url=None if IS_PRODUCTION else "/redoc",
+    openapi_url=None if IS_PRODUCTION else "/openapi.json",
+)
 app.add_middleware(SessionMiddleware, secret_key=SECRET_KEY)
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    if IS_PRODUCTION:
+        response.headers.setdefault(
+            "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+        )
+        response.headers.setdefault(
+            "Content-Security-Policy",
+            "default-src 'self'; "
+            "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+            "font-src 'self' https://fonts.gstatic.com data:; "
+            "img-src 'self' data: blob: https:; "
+            "media-src 'self' data: blob:; "
+            "connect-src 'self'; "
+            "frame-ancestors 'none'; "
+            "base-uri 'self'; "
+            "form-action 'self' https://accounts.google.com",
+        )
+    return response
 
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
 GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
@@ -73,7 +123,9 @@ async def global_status_update(request: Request, db: Session = Depends(get_db)):
     except Exception as e:
         return JSONResponse({"error": str(e)}, status_code=500)
 
-# Mount static files and templates
+# Mount static files and templates (mount persistent uploads first when STORAGE_DIR is configured)
+if STORAGE_DIR:
+    app.mount("/static/uploads", StaticFiles(directory=UPLOADS_DIR), name="uploads")
 app.mount("/static", StaticFiles(directory="static"), name="static")
 templates = Jinja2Templates(directory="templates")
 
@@ -99,6 +151,13 @@ async def check_admin(user: models.User = Depends(get_current_user)):
     return user
 
 
+# ── Healthcheck ───────────────────────────────────────────────────────────────
+
+@app.get("/api/health")
+def health_check():
+    return {"status": "ok", "app": "AULA TEORIA"}
+
+
 # ── Auth pages ────────────────────────────────────────────────────────────────
 
 @app.get("/login", response_class=HTMLResponse)
@@ -120,7 +179,7 @@ async def terms_page(request: Request):
 
 # ── Auth API ──────────────────────────────────────────────────────────────────
 
-@app.post("/auth/register")
+@app.post("/auth/register", dependencies=[Depends(limit_auth_register)])
 async def register(
     request: Request,
     db: Session = Depends(get_db),
@@ -160,7 +219,7 @@ async def register(
     return {"id": user.id, "email": user.email, "name": user.name}
 
 
-@app.post("/auth/token")
+@app.post("/auth/token", dependencies=[Depends(limit_auth_login)])
 async def login(
     form_data: OAuth2PasswordRequestForm = Depends(),
     db: Session = Depends(get_db),
@@ -171,16 +230,18 @@ async def login(
         raise HTTPException(status_code=401, detail="Correo o contraseña incorrectos")
 
     token = create_access_token(
-        data={"sub": user.email},
+        data={"sub": user.email, "pwd_fp": password_fingerprint(user.hashed_password)},
         expires_delta=timedelta(days=ACCESS_TOKEN_EXPIRE_DAYS),
     )
-    return {"access_token": token, "token_type": "bearer"}
+    response = JSONResponse({"access_token": token, "token_type": "bearer"})
+    set_auth_cookie(response, token)
+    return response
 
 
 @app.post("/auth/logout")
 async def logout():
-    response = RedirectResponse(url="/login", status_code=302)
-    response.delete_cookie("access_token")
+    response = JSONResponse({"ok": True})
+    clear_auth_cookie(response)
     return response
 
 
@@ -234,21 +295,15 @@ async def auth_google_callback(request: Request, db: Session = Depends(get_db)):
         db.refresh(user)
 
     access_token = create_access_token(
-        data={"sub": user.email},
+        data={"sub": user.email, "pwd_fp": password_fingerprint(user.hashed_password)},
         expires_delta=timedelta(days=ACCESS_TOKEN_EXPIRE_DAYS),
     )
     response = RedirectResponse(url="/", status_code=302)
-    response.set_cookie(
-        key="access_token",
-        value=access_token,
-        max_age=60 * 60 * 24 * ACCESS_TOKEN_EXPIRE_DAYS,
-        path="/",
-        samesite="lax",
-    )
+    set_auth_cookie(response, access_token)
     return response
 
 
-@app.post("/auth/forgot-password")
+@app.post("/auth/forgot-password", dependencies=[Depends(limit_auth_forgot)])
 async def forgot_password(request: Request, db: Session = Depends(get_db)):
     import smtplib
     from email.mime.multipart import MIMEMultipart
@@ -309,7 +364,7 @@ async def forgot_password(request: Request, db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail="Error al enviar el correo de recuperación.")
 
 
-@app.post("/auth/reset-password")
+@app.post("/auth/reset-password", dependencies=[Depends(limit_auth_forgot)])
 async def reset_password(request: Request, db: Session = Depends(get_db)):
     from jose import JWTError, jwt
 
@@ -354,7 +409,7 @@ async def me(current_user: models.User = Depends(get_current_user), db: Session 
     }
 
 
-@app.post("/auth/activate-license")
+@app.post("/auth/activate-license", dependencies=[Depends(limit_license_activate)])
 async def activate_license(request: Request, db: Session = Depends(get_db)):
     try:
         current_user = await get_current_user(request, db)
@@ -488,7 +543,7 @@ async def admin_page(request: Request, user: models.User = Depends(check_admin))
 
 # Logic moved to top of file
 
-@app.post("/chat")
+@app.post("/chat", dependencies=[Depends(limit_ai_requests)])
 async def chat_endpoint(
     request: Request,
     message: str = Form(...),
@@ -558,7 +613,7 @@ async def chat_endpoint(
             status_code=500
         )
 
-@app.post("/chat/stream")
+@app.post("/chat/stream", dependencies=[Depends(limit_ai_requests)])
 async def chat_stream_endpoint(
     request: Request,
     message: str = Form(...),

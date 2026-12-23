@@ -2169,8 +2169,10 @@
             }
         }
 
-        function logoutAdmin() {
-            document.cookie = 'access_token=; path=/; max-age=0';
+        async function logoutAdmin() {
+            try {
+                await fetch('/auth/logout', { method: 'POST' });
+            } catch (e) {}
             window.location.href = '/login';
         }
 
