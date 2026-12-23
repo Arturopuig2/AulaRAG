@@ -162,19 +162,19 @@ def health_check():
 
 @app.get("/login", response_class=HTMLResponse)
 async def login_page(request: Request):
-    return templates.TemplateResponse("login.html", {"request": request})
+    return templates.TemplateResponse(request=request, name="login.html")
 
 @app.get("/register", response_class=HTMLResponse)
 async def register_page(request: Request):
-    return templates.TemplateResponse("register.html", {"request": request})
+    return templates.TemplateResponse(request=request, name="register.html")
 
 @app.get("/privacidad", response_class=HTMLResponse)
 async def privacy_page(request: Request):
-    return templates.TemplateResponse("privacidad.html", {"request": request})
+    return templates.TemplateResponse(request=request, name="privacidad.html")
 
 @app.get("/terminos", response_class=HTMLResponse)
 async def terms_page(request: Request):
-    return templates.TemplateResponse("terminos.html", {"request": request})
+    return templates.TemplateResponse(request=request, name="terminos.html")
 
 
 # ── Auth API ──────────────────────────────────────────────────────────────────
@@ -500,7 +500,7 @@ async def update_profile(
 
 @app.get("/", response_class=HTMLResponse)
 async def read_root(request: Request):
-    return templates.TemplateResponse("index.html", {"request": request})
+    return templates.TemplateResponse(request=request, name="index.html")
 
 
 # ── Temario API ───────────────────────────────────────────────────────────────
@@ -535,7 +535,7 @@ async def get_temario(subject: str):
 
 @app.get("/admin/exercises", response_class=HTMLResponse)
 async def admin_page(request: Request, user: models.User = Depends(check_admin)):
-    return templates.TemplateResponse("admin.html", {"request": request, "user": user})
+    return templates.TemplateResponse(request=request, name="admin.html", context={"user": user})
 
 
 # Admin CRUD handled in routers/admin.py
