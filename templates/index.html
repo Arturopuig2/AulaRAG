@@ -230,37 +230,47 @@
                 </div>
 
                 <div class="form-group">
-                    <label for="profile-email-input">Correo electrónico</label>
-                    <input type="email" id="profile-email-input" class="profile-input" required
-                        placeholder="tu@correo.com" autocomplete="email" oninput="updateSaveButtonState()">
-                </div>
+                    <label>Datos de Acceso</label>
+                    <div class="license-box" style="margin-top: 6px; display: flex; flex-direction: column; gap: 12px;">
+                        <div>
+                            <label for="profile-email-input" style="font-size: 0.85rem; margin-bottom: 4px;">Correo electrónico</label>
+                            <input type="email" id="profile-email-input" class="profile-input" required
+                                placeholder="tu@correo.com" autocomplete="email" oninput="updateSaveButtonState()"
+                                style="background: #ffffff; margin-bottom: 0;">
+                        </div>
 
-                <div class="form-group" id="profile-confirm-email-group" style="display: none;">
-                    <label for="profile-confirm-email">Confirmar nuevo correo electrónico <span style="color: #dc2626;">*</span></label>
-                    <input type="email" id="profile-confirm-email" class="profile-input"
-                        placeholder="Repite el nuevo correo electrónico" autocomplete="email"
-                        oninput="updateSaveButtonState()">
-                </div>
+                        <div id="profile-confirm-email-group" style="display: none;">
+                            <label for="profile-confirm-email" style="font-size: 0.85rem; margin-bottom: 4px;">Confirmar nuevo correo electrónico <span style="color: #dc2626;">*</span></label>
+                            <input type="email" id="profile-confirm-email" class="profile-input"
+                                placeholder="Repite el nuevo correo electrónico" autocomplete="email"
+                                oninput="updateSaveButtonState()"
+                                style="background: #ffffff; margin-bottom: 0;">
+                        </div>
 
-                <div class="form-group">
-                    <label for="profile-new-password">Nueva contraseña <span style="font-weight: 400; color: #64748b; font-size: 0.85em;">(opcional)</span></label>
-                    <input type="password" id="profile-new-password" class="profile-input"
-                        placeholder="Mínimo 8 caracteres, letra y número" autocomplete="new-password"
-                        oninput="updateSaveButtonState()">
-                </div>
+                        <div>
+                            <label for="profile-new-password" style="font-size: 0.85rem; margin-bottom: 4px;">Nueva contraseña <span style="font-weight: 400; color: #64748b; font-size: 0.85em;">(opcional)</span></label>
+                            <input type="password" id="profile-new-password" class="profile-input"
+                                placeholder="Mínimo 8 caracteres, letra y número" autocomplete="new-password"
+                                oninput="updateSaveButtonState()"
+                                style="background: #ffffff; margin-bottom: 0;">
+                        </div>
 
-                <div class="form-group" id="profile-confirm-password-group">
-                    <label for="profile-confirm-password">Confirmar nueva contraseña <span style="font-weight: 400; color: #64748b; font-size: 0.85em;">(opcional)</span></label>
-                    <input type="password" id="profile-confirm-password" class="profile-input"
-                        placeholder="Repite la nueva contraseña" autocomplete="new-password"
-                        oninput="updateSaveButtonState()">
-                </div>
+                        <div id="profile-confirm-password-group">
+                            <label for="profile-confirm-password" style="font-size: 0.85rem; margin-bottom: 4px;">Confirmar nueva contraseña <span style="font-weight: 400; color: #64748b; font-size: 0.85em;">(opcional)</span></label>
+                            <input type="password" id="profile-confirm-password" class="profile-input"
+                                placeholder="Repite la nueva contraseña" autocomplete="new-password"
+                                oninput="updateSaveButtonState()"
+                                style="background: #ffffff; margin-bottom: 0;">
+                        </div>
 
-                <div class="form-group" id="profile-current-password-group" style="display: none;">
-                    <label for="profile-current-password">Contraseña actual <span style="color: #dc2626;">*</span></label>
-                    <input type="password" id="profile-current-password" class="profile-input"
-                        placeholder="Introduce tu contraseña actual para confirmar" autocomplete="current-password"
-                        oninput="updateSaveButtonState()">
+                        <div id="profile-current-password-group" style="display: none;">
+                            <label for="profile-current-password" style="font-size: 0.85rem; margin-bottom: 4px;">Contraseña actual <span style="color: #dc2626;">*</span></label>
+                            <input type="password" id="profile-current-password" class="profile-input"
+                                placeholder="Introduce tu contraseña actual para confirmar" autocomplete="current-password"
+                                oninput="updateSaveButtonState()"
+                                style="background: #ffffff; margin-bottom: 0;">
+                        </div>
+                    </div>
                 </div>
 
                 <div class="form-group">
