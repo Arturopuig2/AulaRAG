@@ -405,6 +405,7 @@ async def me(current_user: models.User = Depends(get_current_user), db: Session 
         "name": current_user.name,
         "grade": user_grade,
         "is_admin": current_user.is_admin,
+        "has_password": bool(current_user.hashed_password),
         **license_info,
     }
 
@@ -463,6 +464,9 @@ async def update_profile(
     request: Request,
     name: str = Form(...),
     grade: int = Form(...),
+    email: Optional[str] = Form(None),
+    current_password: Optional[str] = Form(None),
+    new_password: Optional[str] = Form(None),
     db: Session = Depends(get_db)
 ):
     try:
@@ -477,13 +481,46 @@ async def update_profile(
     if grade not in [1, 2, 3, 4, 5, 6]:
         grade = 1
 
+    clean_email = (email or current_user.email or "").strip().lower()
+    email_changed = bool(clean_email) and clean_email != current_user.email
+    password_changed = bool(new_password)
+
+    # Si cambia correo o contraseña y el usuario ya tiene contraseña, exigir contraseña actual
+    if (email_changed or password_changed) and current_user.hashed_password:
+        if not current_password or not verify_password(current_password, current_user.hashed_password):
+            return JSONResponse({"error": "La contraseña actual no es correcta"}, status_code=400)
+
+    if email_changed:
+        email_regex = r'^[^\s@]+@[^\s@]+\.[^\s@]+$'
+        if not re.match(email_regex, clean_email):
+            return JSONResponse({"error": "El correo electrónico no es válido"}, status_code=400)
+        existing = (
+            db.query(models.User)
+            .filter(models.User.email == clean_email, models.User.id != current_user.id)
+            .first()
+        )
+        if existing:
+            return JSONResponse({"error": "Este correo electrónico ya está en uso"}, status_code=400)
+        current_user.email = clean_email
+        db.query(models.LicenseActivation).filter(
+            models.LicenseActivation.user_id == current_user.id
+        ).update({"user_email": clean_email})
+
+    if password_changed:
+        if len(new_password) < 8 or not re.search(r'[A-Za-z]', new_password) or not re.search(r'\d', new_password):
+            return JSONResponse(
+                {"error": "La nueva contraseña debe tener al menos 8 caracteres, una letra y un número"},
+                status_code=400,
+            )
+        current_user.hashed_password = get_password_hash(new_password)
+
     current_user.name = clean_name
     current_user.grade = grade
     db.commit()
     db.refresh(current_user)
 
     license_info = get_user_license_info(current_user, db)
-    return {
+    payload = {
         "ok": True,
         "user": {
             "id": current_user.id,
@@ -491,9 +528,19 @@ async def update_profile(
             "name": current_user.name,
             "grade": current_user.grade,
             "is_admin": current_user.is_admin,
+            "has_password": bool(current_user.hashed_password),
             **license_info,
         }
     }
+    response = JSONResponse(payload)
+    # Reemitir cookie JWT si cambió correo o contraseña para mantener la sesión activa
+    if email_changed or password_changed:
+        new_token = create_access_token(
+            data={"sub": current_user.email, "pwd_fp": password_fingerprint(current_user.hashed_password)},
+            expires_delta=timedelta(days=ACCESS_TOKEN_EXPIRE_DAYS),
+        )
+        set_auth_cookie(response, new_token)
+    return response
 
 
 # ── Main app page ─────────────────────────────────────────────────────────────
