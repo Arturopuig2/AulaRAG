@@ -318,18 +318,40 @@
                     </div>
 
                     <div id="delete-account-confirm-box" style="display: none; margin-top: 10px; padding: 12px; border-radius: 12px; background: #fef2f2; border: 1px solid #fecaca; text-align: center;">
-                        <p style="margin: 0 0 10px 0; font-size: 0.8rem; color: #991b1b; font-weight: 600; line-height: 1.45;">
-                            Derecho de supresión (RGPD): se eliminarán permanentemente tu cuenta y todo tu progreso guardado. Esta acción no se puede deshacer.
-                        </p>
-                        <div style="display: flex; justify-content: center; gap: 8px;">
-                            <button type="button" onclick="toggleDeleteAccountBox(false)" id="btn-cancel-delete-account"
-                                style="padding: 6px 12px; border-radius: 10px; font-size: 0.78rem; font-weight: 700; background: #ffffff; border: 1px solid #cbd5e1; color: #334155; cursor: pointer;">
-                                Cancelar
-                            </button>
-                            <button type="button" onclick="confirmDeleteAccount()" id="btn-confirm-delete-account"
-                                style="padding: 6px 12px; border-radius: 10px; font-size: 0.78rem; font-weight: 700; background: #dc2626; border: none; color: #ffffff; cursor: pointer;">
-                                Sí, eliminar cuenta
-                            </button>
+                        <div id="delete-account-step1">
+                            <p style="margin: 0 0 10px 0; font-size: 0.8rem; color: #991b1b; font-weight: 600; line-height: 1.45;">
+                                Derecho de supresión (RGPD): se eliminarán permanentemente tu cuenta y todo tu progreso guardado. Esta acción no se puede deshacer.
+                            </p>
+                            <div style="display: flex; justify-content: center; gap: 8px;">
+                                <button type="button" onclick="toggleDeleteAccountBox(false)" id="btn-cancel-delete-account"
+                                    style="padding: 6px 12px; border-radius: 10px; font-size: 0.78rem; font-weight: 700; background: #ffffff; border: 1px solid #cbd5e1; color: #334155; cursor: pointer;">
+                                    Cancelar
+                                </button>
+                                <button type="button" onclick="showDeleteAccountStep2()" id="btn-next-delete-account"
+                                    style="padding: 6px 12px; border-radius: 10px; font-size: 0.78rem; font-weight: 700; background: #dc2626; border: none; color: #ffffff; cursor: pointer;">
+                                    Sí, eliminar cuenta
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="delete-account-step2" style="display: none;">
+                            <p style="margin: 0 0 8px 0; font-size: 0.82rem; color: #991b1b; font-weight: 700; line-height: 1.45;">
+                                Vamos a borrar tu cuenta, ¿estás de acuerdo? Escribe SÍ o NO
+                            </p>
+                            <input type="text" id="delete-account-confirm-input" class="profile-input"
+                                placeholder="Escribe SÍ o NO" autocomplete="off"
+                                oninput="updateDeleteStep2State()"
+                                style="background: #ffffff; text-align: center; text-transform: uppercase; max-width: 180px; margin: 0 auto 10px auto; padding: 6px 10px; font-size: 0.85rem; font-weight: 700;">
+                            <div style="display: flex; justify-content: center; gap: 8px;">
+                                <button type="button" onclick="toggleDeleteAccountBox(false)" id="btn-cancel-delete-step2"
+                                    style="padding: 6px 12px; border-radius: 10px; font-size: 0.78rem; font-weight: 700; background: #ffffff; border: 1px solid #cbd5e1; color: #334155; cursor: pointer;">
+                                    Cancelar
+                                </button>
+                                <button type="button" onclick="confirmDeleteAccount()" id="btn-confirm-delete-account" disabled
+                                    style="padding: 6px 14px; border-radius: 10px; font-size: 0.78rem; font-weight: 700; background: #dc2626; border: none; color: #ffffff; cursor: pointer; opacity: 0.5;">
+                                    Confirmar
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -441,16 +463,54 @@
 
         function toggleDeleteAccountBox(show) {
             const box = document.getElementById('delete-account-confirm-box');
+            const step1 = document.getElementById('delete-account-step1');
+            const step2 = document.getElementById('delete-account-step2');
+            const input = document.getElementById('delete-account-confirm-input');
             const triggerBtn = document.getElementById('btn-show-delete-account');
             if (box) box.style.display = show ? 'block' : 'none';
+            if (step1) step1.style.display = 'block';
+            if (step2) step2.style.display = 'none';
+            if (input) input.value = '';
+            updateDeleteStep2State();
             if (triggerBtn && !currentUserData.is_admin) {
                 triggerBtn.style.display = show ? 'none' : 'inline-flex';
             }
         }
 
-        async function confirmDeleteAccount() {
+        function showDeleteAccountStep2() {
+            const step1 = document.getElementById('delete-account-step1');
+            const step2 = document.getElementById('delete-account-step2');
+            const input = document.getElementById('delete-account-confirm-input');
+            if (step1) step1.style.display = 'none';
+            if (step2) step2.style.display = 'block';
+            if (input) {
+                input.value = '';
+                input.focus();
+            }
+            updateDeleteStep2State();
+        }
+
+        function updateDeleteStep2State() {
+            const input = document.getElementById('delete-account-confirm-input');
             const confirmBtn = document.getElementById('btn-confirm-delete-account');
-            const cancelBtn = document.getElementById('btn-cancel-delete-account');
+            if (!input || !confirmBtn) return;
+            const val = input.value.trim().toUpperCase();
+            const isValid = val === 'SÍ' || val === 'SI' || val === 'NO';
+            confirmBtn.disabled = !isValid;
+            confirmBtn.style.opacity = isValid ? '1' : '0.5';
+        }
+
+        async function confirmDeleteAccount() {
+            const input = document.getElementById('delete-account-confirm-input');
+            const val = (input ? input.value : '').trim().toUpperCase();
+            if (val === 'NO') {
+                toggleDeleteAccountBox(false);
+                return;
+            }
+            if (val !== 'SÍ' && val !== 'SI') return;
+
+            const confirmBtn = document.getElementById('btn-confirm-delete-account');
+            const cancelBtn = document.getElementById('btn-cancel-delete-step2');
             const statusMsg = document.getElementById('profile-status-msg');
             if (confirmBtn) {
                 confirmBtn.disabled = true;
@@ -478,10 +538,10 @@
                 }
             } finally {
                 if (confirmBtn) {
-                    confirmBtn.disabled = false;
-                    confirmBtn.textContent = 'Sí, eliminar cuenta';
+                    confirmBtn.textContent = 'Confirmar';
                 }
                 if (cancelBtn) cancelBtn.disabled = false;
+                updateDeleteStep2State();
             }
         }
 
