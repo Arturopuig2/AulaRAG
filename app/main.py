@@ -543,6 +543,45 @@ async def update_profile(
     return response
 
 
+@app.delete("/auth/me")
+async def delete_me(
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Derecho de supresión (RGPD): elimina la cuenta y anonimiza sus activaciones de licencia."""
+    if current_user.is_admin:
+        otros_admins = (
+            db.query(models.User)
+            .filter(models.User.is_admin.is_(True), models.User.id != current_user.id)
+            .count()
+        )
+        if otros_admins == 0:
+            raise HTTPException(
+                status_code=400,
+                detail="No puedes eliminar la única cuenta de Administrador.",
+            )
+
+    db.query(models.LicenseActivation).filter(
+        models.LicenseActivation.user_id == current_user.id
+    ).update(
+        {"user_id": None, "user_email": "usuario-eliminado@anonimizado"},
+        synchronize_session=False,
+    )
+    db.query(models.UserProgress).filter(
+        models.UserProgress.user_id == current_user.id
+    ).delete(synchronize_session=False)
+    db.query(models.Explanation).filter(
+        models.Explanation.created_by == current_user.id
+    ).update({"created_by": None}, synchronize_session=False)
+
+    db.delete(current_user)
+    db.commit()
+
+    response = JSONResponse({"ok": True})
+    clear_auth_cookie(response)
+    return response
+
+
 # ── Main app page ─────────────────────────────────────────────────────────────
 
 @app.get("/", response_class=HTMLResponse)
